@@ -1,0 +1,1360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Avaloq SQL & Oracle PL/SQL — Candidate Assessment</title>
+<style>
+  /* ─── Reset & Base ─────────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:        #0d1117;
+    --surface:   #161b22;
+    --surface2:  #21262d;
+    --border:    #30363d;
+    --accent:    #58a6ff;
+    --accent2:   #1f6feb;
+    --green:     #3fb950;
+    --red:       #f85149;
+    --orange:    #d29922;
+    --yellow:    #e3b341;
+    --text:      #c9d1d9;
+    --text-dim:  #8b949e;
+    --radius:    8px;
+  }
+  html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.6; }
+  button { cursor: pointer; border: none; outline: none; font: inherit; }
+  input, select { font: inherit; }
+  a { color: var(--accent); text-decoration: none; }
+
+  /* ─── Utility ───────────────────────────────────────────────────── */
+  .hidden { display: none !important; }
+  .flex   { display: flex; }
+  .gap-1  { gap: 0.5rem; }
+  .gap-2  { gap: 1rem; }
+  .col    { flex-direction: column; }
+  .center { align-items: center; justify-content: center; }
+  .badge  { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .55rem;
+            border-radius: 20px; font-size: .75rem; font-weight: 600; }
+  .badge-green  { background: rgba(63,185,80,.18); color: var(--green); }
+  .badge-red    { background: rgba(248,81,73,.18);  color: var(--red); }
+  .badge-orange { background: rgba(210,153,34,.18); color: var(--orange); }
+  .badge-blue   { background: rgba(88,166,255,.18); color: var(--accent); }
+  .badge-dim    { background: var(--surface2); color: var(--text-dim); }
+
+  /* ─── Status Bar ────────────────────────────────────────────────── */
+  #statusBar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 9999;
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: .45rem 1.2rem; gap: 1rem; flex-wrap: wrap; min-height: 44px;
+  }
+  #statusBar .sb-left  { display: flex; align-items: center; gap: .8rem; }
+  #statusBar .sb-right { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
+  .sb-logo { font-weight: 700; font-size: .85rem; color: var(--accent); letter-spacing: .04em; }
+  .sb-id   { font-size: .78rem; font-weight: 600; color: var(--text-dim); background: var(--surface2);
+             padding: .2rem .6rem; border-radius: 20px; border: 1px solid var(--border); }
+  #timerDisplay { font-variant-numeric: tabular-nums; font-weight: 700; font-size: .9rem;
+                  color: var(--text); padding: .18rem .55rem; border-radius: 6px;
+                  background: var(--surface2); border: 1px solid var(--border); }
+  #timerDisplay.warn    { color: var(--orange); border-color: var(--orange); }
+  #timerDisplay.danger  { color: var(--red); border-color: var(--red); animation: pulse .8s infinite; }
+  #screenStatus { font-size: .75rem; }
+  #alertCount   { font-size: .75rem; }
+
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:.55; } }
+
+  /* ─── Main Container ────────────────────────────────────────────── */
+  #app { margin-top: 44px; min-height: calc(100vh - 44px); display: flex; flex-direction: column; }
+
+  /* ─── Screens ───────────────────────────────────────────────────── */
+  .screen { display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 2rem 1rem; min-height: calc(100vh - 44px); }
+
+  /* ─── Card ──────────────────────────────────────────────────────── */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+          padding: 2rem; width: 100%; max-width: 540px; }
+  .card h1 { font-size: 1.3rem; font-weight: 700; margin-bottom: .3rem; }
+  .card .sub { color: var(--text-dim); font-size: .88rem; margin-bottom: 1.5rem; }
+  .card label { display: block; font-size: .82rem; font-weight: 600; color: var(--text-dim);
+                text-transform: uppercase; letter-spacing: .05em; margin-bottom: .35rem; margin-top: 1rem; }
+  .card label:first-of-type { margin-top: 0; }
+  .card input[type="text"] {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px;
+    color: var(--text); padding: .6rem .8rem; font-size: .95rem; transition: border-color .2s;
+  }
+  .card input[type="text"]:focus { outline: none; border-color: var(--accent); }
+  .info-box { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px;
+              padding: .9rem 1rem; margin-top: 1.2rem; font-size: .83rem; color: var(--text-dim); }
+  .info-box ul { margin: .4rem 0 0 1.2rem; }
+  .info-box li { margin-bottom: .2rem; }
+  .info-box strong { color: var(--text); }
+
+  /* ─── Buttons ───────────────────────────────────────────────────── */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+         padding: .6rem 1.4rem; border-radius: 6px; font-weight: 600; font-size: .9rem;
+         transition: opacity .15s, transform .1s; border: 1px solid transparent; }
+  .btn:hover  { opacity: .88; }
+  .btn:active { transform: scale(.97); }
+  .btn-primary { background: var(--accent2); color: #fff; border-color: var(--accent); }
+  .btn-green   { background: rgba(63,185,80,.2); color: var(--green); border-color: var(--green); }
+  .btn-red     { background: rgba(248,81,73,.15); color: var(--red); border-color: var(--red); }
+  .btn-ghost   { background: transparent; color: var(--text-dim); border-color: var(--border); }
+  .btn-block   { width: 100%; margin-top: 1.4rem; }
+  .btn-sm { padding: .35rem .9rem; font-size: .8rem; }
+
+  /* ─── Blocking Overlay ──────────────────────────────────────────── */
+  #blockingOverlay {
+    position: fixed; inset: 0; z-index: 10000;
+    background: rgba(13,17,23,.97); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 1.5rem; padding: 2rem;
+  }
+  #blockingOverlay .block-icon { font-size: 3.5rem; }
+  #blockingOverlay h2 { font-size: 1.5rem; font-weight: 700; color: var(--red); text-align: center; }
+  #blockingOverlay p  { color: var(--text-dim); text-align: center; max-width: 420px; font-size: .95rem; }
+  #blockingOverlay .block-reason { background: rgba(248,81,73,.12); border: 1px solid var(--red);
+    border-radius: 6px; padding: .6rem 1.2rem; font-size: .85rem; color: var(--red); text-align: center; }
+
+  /* ─── Question Screen ───────────────────────────────────────────── */
+  #questionScreen { padding: 1.5rem 1rem; align-items: stretch; justify-content: flex-start; }
+  #questionWrap { max-width: 760px; width: 100%; margin: 0 auto; }
+
+  /* Progress row */
+  .q-progress-row { display: flex; align-items: center; justify-content: space-between;
+                    margin-bottom: 1rem; flex-wrap: wrap; gap: .5rem; }
+  .q-label { font-size: .82rem; font-weight: 600; color: var(--text-dim); }
+  .q-nav-dots { display: flex; gap: .35rem; flex-wrap: wrap; }
+  .q-dot { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--border);
+            background: var(--surface2); font-size: .72rem; font-weight: 700;
+            display: flex; align-items: center; justify-content: center; cursor: pointer;
+            transition: background .15s, border-color .15s; color: var(--text-dim); }
+  .q-dot.answered  { background: rgba(88,166,255,.22); border-color: var(--accent); color: var(--accent); }
+  .q-dot.current   { background: var(--accent2); border-color: var(--accent); color: #fff; }
+  .q-dot.correct   { background: rgba(63,185,80,.25); border-color: var(--green); color: var(--green); }
+  .q-dot.wrong     { background: rgba(248,81,73,.20); border-color: var(--red); color: var(--red); }
+
+  /* Question card */
+  .q-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+            padding: 1.8rem; margin-bottom: 1.2rem; }
+  .q-topic { font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .07em;
+             color: var(--accent); margin-bottom: .5rem; }
+  .q-text  { font-size: 1rem; font-weight: 500; line-height: 1.65; margin-bottom: 1.4rem; color: var(--text); }
+  .q-code  { background: #0d1117; border: 1px solid var(--border); border-radius: 6px;
+             padding: .9rem 1rem; font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+             font-size: .82rem; line-height: 1.55; color: #e6edf3; margin-bottom: 1.2rem;
+             overflow-x: auto; white-space: pre; }
+
+  /* Options */
+  .q-options { display: flex; flex-direction: column; gap: .65rem; }
+  .q-option {
+    display: flex; align-items: flex-start; gap: .9rem;
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 7px;
+    padding: .8rem 1rem; cursor: pointer; transition: border-color .15s, background .15s;
+    user-select: none;
+  }
+  .q-option:hover { border-color: var(--accent); background: rgba(88,166,255,.06); }
+  .q-option.selected { border-color: var(--accent); background: rgba(88,166,255,.14); }
+  .q-option.correct  { border-color: var(--green); background: rgba(63,185,80,.12); }
+  .q-option.wrong    { border-color: var(--red);   background: rgba(248,81,73,.10); }
+  .q-option-key { width: 24px; height: 24px; min-width: 24px; border-radius: 5px;
+                  background: var(--border); font-size: .78rem; font-weight: 700;
+                  display: flex; align-items: center; justify-content: center; color: var(--text-dim);
+                  margin-top: .05rem; }
+  .q-option.selected .q-option-key { background: var(--accent2); color: #fff; }
+  .q-option.correct  .q-option-key { background: var(--green); color: #000; }
+  .q-option.wrong    .q-option-key { background: var(--red); color: #fff; }
+  .q-option-text { font-size: .9rem; line-height: 1.55; }
+  .q-explain { margin-top: 1rem; padding: .8rem 1rem; background: rgba(63,185,80,.07);
+               border: 1px solid rgba(63,185,80,.3); border-radius: 6px;
+               font-size: .83rem; color: var(--text-dim); }
+  .q-explain strong { color: var(--green); }
+
+  /* Nav row */
+  .q-nav-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+
+  /* ─── Completion Screen ─────────────────────────────────────────── */
+  #completionScreen .card { max-width: 620px; }
+  .score-circle { width: 120px; height: 120px; border-radius: 50%; margin: 0 auto 1.4rem;
+                  display: flex; flex-direction: column; align-items: center; justify-content: center;
+                  border: 4px solid var(--accent); background: rgba(88,166,255,.08); }
+  .score-pct  { font-size: 2rem; font-weight: 800; color: var(--accent); line-height: 1; }
+  .score-frac { font-size: .82rem; color: var(--text-dim); }
+  .result-meta { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin: 1.2rem 0; }
+  .result-meta .rm { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px;
+                     padding: .6rem .9rem; }
+  .result-meta .rm .rm-label { font-size: .72rem; color: var(--text-dim); font-weight: 600;
+                                text-transform: uppercase; letter-spacing: .05em; }
+  .result-meta .rm .rm-val   { font-size: .95rem; font-weight: 700; color: var(--text); }
+  .copy-link-wrap { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px;
+                    padding: .6rem .9rem; font-family: monospace; font-size: .72rem; color: var(--text-dim);
+                    word-break: break-all; max-height: 56px; overflow: hidden; }
+
+  /* ─── Dashboard ─────────────────────────────────────────────────── */
+  #dashboardScreen { padding: 1.5rem 1rem; align-items: stretch; justify-content: flex-start; }
+  #dashWrap { max-width: 1100px; width: 100%; margin: 0 auto; }
+  .dash-header { display: flex; align-items: center; justify-content: space-between;
+                 margin-bottom: 1.5rem; flex-wrap: wrap; gap: .8rem; }
+  .dash-header h1 { font-size: 1.3rem; font-weight: 700; }
+  .metrics-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+  @media (max-width: 600px) { .metrics-row { grid-template-columns: 1fr; } }
+  .metric-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+                 padding: 1.1rem 1.3rem; }
+  .metric-card .mc-label { font-size: .75rem; color: var(--text-dim); text-transform: uppercase;
+                            letter-spacing: .06em; font-weight: 600; margin-bottom: .3rem; }
+  .metric-card .mc-val   { font-size: 2rem; font-weight: 800; }
+
+  /* Results table */
+  .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+                overflow: hidden; }
+  .table-toolbar { display: flex; align-items: center; justify-content: space-between;
+                   padding: .8rem 1rem; border-bottom: 1px solid var(--border); flex-wrap: wrap; gap: .6rem; }
+  .table-toolbar .tb-title { font-weight: 600; font-size: .95rem; }
+  .table-toolbar .tb-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th { padding: .6rem 1rem; text-align: left; font-size: .75rem; font-weight: 600;
+             text-transform: uppercase; letter-spacing: .05em; color: var(--text-dim);
+             border-bottom: 1px solid var(--border); background: var(--surface2); white-space: nowrap; }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background .1s; cursor: pointer; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--surface2); }
+  tbody td { padding: .7rem 1rem; font-size: .88rem; vertical-align: top; }
+  .expand-row td { background: rgba(88,166,255,.04); padding: 0; }
+  .expand-inner { padding: 1.2rem 1.4rem; border-top: 1px solid var(--border); }
+  .expand-inner h4 { font-size: .82rem; font-weight: 600; color: var(--text-dim);
+                     text-transform: uppercase; letter-spacing: .05em; margin-bottom: .7rem; }
+  .log-list { list-style: none; display: flex; flex-direction: column; gap: .3rem; margin-bottom: 1.2rem; }
+  .log-list li { font-size: .8rem; color: var(--text-dim); background: var(--surface2);
+                 border: 1px solid var(--border); border-radius: 5px; padding: .3rem .7rem; }
+  .log-list li span { color: var(--red); font-weight: 600; }
+  .qa-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+  .qa-table th { padding: .4rem .7rem; background: var(--surface2); border: 1px solid var(--border);
+                 font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em;
+                 color: var(--text-dim); }
+  .qa-table td { padding: .45rem .7rem; border: 1px solid var(--border); vertical-align: top; line-height: 1.4; }
+  .qa-table tr.q-correct { background: rgba(63,185,80,.07); }
+  .qa-table tr.q-wrong   { background: rgba(248,81,73,.07); }
+  .empty-state { padding: 3rem 1rem; text-align: center; color: var(--text-dim); }
+  .empty-state .es-icon { font-size: 2.5rem; margin-bottom: .8rem; }
+
+  /* ─── Toast ─────────────────────────────────────────────────────── */
+  #toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%);
+           background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+           padding: .6rem 1.4rem; font-size: .88rem; font-weight: 500; z-index: 20000;
+           opacity: 0; transition: opacity .25s; pointer-events: none; white-space: nowrap; }
+  #toast.show { opacity: 1; }
+
+  /* ─── Scrollbar ─────────────────────────────────────────────────── */
+  ::-webkit-scrollbar { width: 7px; height: 7px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  /* ─── Print / export hide ───────────────────────────────────────── */
+  @media print { #statusBar, #blockingOverlay { display: none !important; } }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════
+     STATUS BAR (always visible during assessment)
+══════════════════════════════════════════════════ -->
+<div id="statusBar" class="hidden">
+  <div class="sb-left">
+    <span class="sb-logo">⬡ AVALOQ ASSESSMENT</span>
+    <span class="sb-id" id="candidateId">— / —</span>
+  </div>
+  <div class="sb-right">
+    <span id="screenStatus" class="badge badge-green">🖥 Single Screen</span>
+    <span id="alertCount"   class="badge badge-green">✓ 0 Alerts</span>
+    <span id="timerDisplay">20:00</span>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     BLOCKING OVERLAY (fullscreen / focus loss)
+══════════════════════════════════════════════════ -->
+<div id="blockingOverlay" class="hidden">
+  <div class="block-icon">⛔</div>
+  <h2>Assessment Paused</h2>
+  <p>Your test has been paused and the questions are hidden. This event has been logged and will be visible to your interviewer.</p>
+  <div class="block-reason" id="blockReason">Reason: Full-screen exited</div>
+  <button class="btn btn-primary" id="resumeBtn" onclick="resumeAssessment()">↩ Return to Full-Screen & Resume</button>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     APP CONTAINER
+══════════════════════════════════════════════════ -->
+<div id="app">
+
+  <!-- ── ENTRY SCREEN ─────────────────────────────── -->
+  <div id="entryScreen" class="screen">
+    <div class="card">
+      <h1>Avaloq SQL &amp; Oracle PL/SQL</h1>
+      <p class="sub">Candidate Pre-Screening Assessment · 10 Questions · 20 Minutes</p>
+
+      <label>Full Name</label>
+      <input type="text" id="fullName" placeholder="e.g. Ravi Shankar" autocomplete="off" spellcheck="false">
+
+      <label>Candidate Number</label>
+      <input type="text" id="candidateNum" placeholder="e.g. CND-2026-014" autocomplete="off" spellcheck="false">
+
+      <div class="info-box">
+        <strong>Before you begin — please read:</strong>
+        <ul>
+          <li>The test will enter <strong>full-screen mode</strong>. Do not exit it.</li>
+          <li>Tab switches, focus loss &amp; screen changes are <strong>logged live</strong> for the interviewer.</li>
+          <li>Right-click, copy, paste, and DevTools are disabled.</li>
+          <li>Time limit is <strong>20 minutes</strong>; the test auto-submits when it expires.</li>
+          <li>Upon completion you receive a <strong>shareable result link</strong> for your interviewer.</li>
+        </ul>
+      </div>
+
+      <button class="btn btn-primary btn-block" onclick="startAssessment()">▶ Start Assessment (Enters Full-Screen)</button>
+    </div>
+  </div>
+
+  <!-- ── QUESTION SCREEN ──────────────────────────── -->
+  <div id="questionScreen" class="screen hidden">
+    <div id="questionWrap">
+      <div class="q-progress-row">
+        <span class="q-label" id="qProgressLabel">Question 1 of 10</span>
+        <div class="q-nav-dots" id="qNavDots"></div>
+      </div>
+      <div class="q-card" id="qCard"></div>
+      <div class="q-nav-row">
+        <button class="btn btn-ghost" id="prevBtn" onclick="navigate(-1)">← Previous</button>
+        <button class="btn btn-ghost btn-sm" onclick="submitAssessment(false)" style="color:var(--orange);border-color:var(--orange)">Submit Now</button>
+        <button class="btn btn-primary" id="nextBtn" onclick="navigate(1)">Next →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── COMPLETION SCREEN ────────────────────────── -->
+  <div id="completionScreen" class="screen hidden">
+    <div class="card">
+      <h1 style="text-align:center;margin-bottom:.3rem">Assessment Complete</h1>
+      <p class="sub" style="text-align:center" id="completionSubtitle"></p>
+
+      <div class="score-circle" id="scoreCircle">
+        <span class="score-pct" id="scorePct">--%</span>
+        <span class="score-frac" id="scoreFrac">0/10</span>
+      </div>
+
+      <div class="result-meta" id="resultMeta"></div>
+
+      <!-- Alert summary (shown only when alerts exist) -->
+      <div id="alertSummary" class="hidden" style="margin:1.2rem 0 0">
+        <div style="font-size:.82rem;font-weight:600;color:var(--orange);text-transform:uppercase;letter-spacing:.05em;margin-bottom:.5rem">
+          ⚠ Focus &amp; Tamper Event Summary
+        </div>
+        <div id="alertSummaryBody"></div>
+      </div>
+
+      <div style="margin:1.2rem 0 .4rem;font-size:.82rem;font-weight:600;color:var(--text-dim);text-transform:uppercase;letter-spacing:.05em;">
+        Shareable Result Link (paste in video call chat)
+      </div>      <div class="copy-link-wrap" id="copyLinkPreview">Generating…</div>
+      <button class="btn btn-green btn-block" id="copyLinkBtn" onclick="copyResultLink()">📋 Copy Result Code / Link</button>
+
+      <div style="margin-top:1rem;font-size:.8rem;color:var(--text-dim);text-align:center">
+        Your interviewer can open this link to view your full results on their device.
+      </div>
+    </div>
+  </div>
+
+  <!-- ── DASHBOARD SCREEN ─────────────────────────── -->
+  <div id="dashboardScreen" class="screen hidden">
+    <div id="dashWrap">
+
+      <div class="dash-header">
+        <div>
+          <h1>⬡ Interviewer Summary Dashboard</h1>
+          <div style="font-size:.82rem;color:var(--text-dim);margin-top:.2rem">Avaloq SQL &amp; Oracle PL/SQL · Candidate Results</div>
+        </div>
+        <div class="flex gap-1" style="flex-wrap:wrap">
+          <button class="btn btn-ghost btn-sm" onclick="copyDashLink()">🔗 Copy Dashboard Link</button>
+          <button class="btn btn-ghost btn-sm" onclick="exportCSV()">⬇ Export CSV</button>
+          <button class="btn btn-ghost btn-sm" onclick="clearAllResults()" style="color:var(--red);border-color:var(--red)">🗑 Clear All</button>
+        </div>
+      </div>
+
+      <div class="metrics-row" id="metricsRow">
+        <div class="metric-card"><div class="mc-label">Total Candidates</div><div class="mc-val" id="mTotal">0</div></div>
+        <div class="metric-card"><div class="mc-label">Average Score</div><div class="mc-val" id="mAvg">—</div></div>
+        <div class="metric-card"><div class="mc-label">Clean Sessions</div><div class="mc-val" id="mClean">0</div></div>
+      </div>
+
+      <div class="table-wrap">
+        <div class="table-toolbar">
+          <span class="tb-title">Candidate Results</span>
+          <div class="tb-actions" id="tbActions"></div>
+        </div>
+        <div id="resultsTableWrap"></div>
+      </div>
+
+    </div>
+  </div>
+
+</div><!-- #app -->
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- ══════════════════════════════════════════════════
+     JAVASCRIPT
+══════════════════════════════════════════════════ -->
+<script>
+'use strict';
+
+/* ═══════════════════════════════════════════════════
+   0.  QUESTION BANK
+═══════════════════════════════════════════════════ */
+const QUESTIONS = [
+  {
+    id: 1,
+    topic: "Avaloq Core Table Querying & Optimization",
+    text: "In an Avaloq banking system, a query on the core position table `AVALOQ.T_POSI` is performing a full table scan despite an index on `(CLIENT_ID, VALUE_DATE)`. Which WHERE clause is the most likely cause?",
+    code:
+`-- Option investigation context
+SELECT p.posi_id, p.client_id, p.value_date, p.amount
+FROM   avaloq.t_posi p
+WHERE  <CONDITION>;`,
+    options: [
+      { key: "A", text: "WHERE p.client_id = :b_cid AND p.value_date >= TRUNC(SYSDATE) - 30" },
+      { key: "B", text: "WHERE p.client_id = :b_cid AND TO_CHAR(p.value_date,'YYYY-MM-DD') >= '2024-01-01'" },
+      { key: "C", text: "WHERE p.client_id = :b_cid AND p.value_date BETWEEN DATE '2024-01-01' AND SYSDATE" },
+      { key: "D", text: "WHERE p.client_id = :b_cid AND p.value_date < ADD_MONTHS(SYSDATE, -6)" }
+    ],
+    correct: "B",
+    explanation: "Wrapping an indexed column inside TO_CHAR() makes the predicate non-SARGable — Oracle cannot use the index because the function transforms every row value before comparison. Options A, C, and D all apply predicates directly to the raw column, allowing index range scans."
+  },
+  {
+    id: 2,
+    topic: "Oracle Analytical (Window) Functions",
+    text: "You need to calculate each client's running balance ordered by VALUE_DATE, partitioned per account. Which query correctly returns a running sum without collapsing rows?",
+    code:
+`-- Table: LEDGER_ENTRY (acct_id, value_date, debit_amt, credit_amt)`,
+    options: [
+      { key: "A", text: "SELECT acct_id, value_date, SUM(credit_amt - debit_amt) OVER (PARTITION BY acct_id ORDER BY value_date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_bal FROM ledger_entry" },
+      { key: "B", text: "SELECT acct_id, value_date, SUM(credit_amt - debit_amt) FROM ledger_entry GROUP BY acct_id, value_date" },
+      { key: "C", text: "SELECT acct_id, value_date, SUM(credit_amt - debit_amt) OVER (PARTITION BY acct_id ORDER BY value_date RANGE BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING) AS running_bal FROM ledger_entry" },
+      { key: "D", text: "SELECT acct_id, value_date, CUMSUM(credit_amt - debit_amt) OVER (PARTITION BY acct_id) FROM ledger_entry" }
+    ],
+    correct: "A",
+    explanation: "Option A is the correct cumulative sum: ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW accumulates from the first row to the current row within each account partition. Option B collapses rows with GROUP BY. Option C uses RANGE … UNBOUNDED FOLLOWING which sums forward, not backward. Option D uses a non-existent CUMSUM function."
+  },
+  {
+    id: 3,
+    topic: "PL/SQL Bulk Processing — BULK COLLECT & FORALL",
+    text: "A nightly batch in Avaloq needs to update 500,000 position records. A developer wrote the loop below. What is the primary performance problem and the correct fix?",
+    code:
+`DECLARE
+  CURSOR c IS SELECT posi_id, new_amount FROM staging_posi;
+  r c%ROWTYPE;
+BEGIN
+  OPEN c;
+  LOOP
+    FETCH c INTO r;
+    EXIT WHEN c%NOTFOUND;
+    UPDATE avaloq.t_posi
+    SET    amount = r.new_amount
+    WHERE  posi_id = r.posi_id;
+  END LOOP;
+  CLOSE c;
+  COMMIT;
+END;`,
+    options: [
+      { key: "A", text: "Missing EXCEPTION handler; wrap the UPDATE in BEGIN…EXCEPTION…END" },
+      { key: "B", text: "Row-by-row context switching (500 k SQL↔PL/SQL round-trips); replace with BULK COLLECT … LIMIT and FORALL DML" },
+      { key: "C", text: "COMMIT inside the loop would be faster than a single COMMIT at the end" },
+      { key: "D", text: "The cursor should be a REF CURSOR to allow parallel execution" }
+    ],
+    correct: "B",
+    explanation: "Each individual FETCH → UPDATE pair causes a context switch between the PL/SQL and SQL engines. With 500 k rows this creates 500 k round-trips. Using BULK COLLECT with a LIMIT clause (e.g. 1000) to fetch arrays and FORALL to issue batch DML reduces context switches dramatically — from N to N/LIMIT."
+  },
+  {
+    id: 4,
+    topic: "Oracle Concurrency & Locking",
+    text: "Two concurrent Avaloq batch jobs — Job A and Job B — both execute `SELECT … FOR UPDATE` on overlapping sets of T_POSI rows. Without application-level ordering, what will happen and what is the correct prevention strategy?",
+    options: [
+      { key: "A", text: "Oracle will silently merge the two transactions; no conflict occurs" },
+      { key: "B", text: "A deadlock will be raised (ORA-00060); prevent it by ensuring all sessions lock rows in a consistent, deterministic ORDER BY primary key before issuing SELECT … FOR UPDATE" },
+      { key: "C", text: "The second job will wait indefinitely because Oracle does not detect deadlocks" },
+      { key: "D", text: "Use NOWAIT on both sessions; if a lock is unavailable, re-run the entire batch from the beginning" }
+    ],
+    correct: "B",
+    explanation: "Oracle detects circular wait conditions and raises ORA-00060 (deadlock detected). The standard prevention is lock ordering: enforce that every session acquires row locks in the same deterministic sequence (ORDER BY posi_id), so circular waits cannot form. NOWAIT (Option D) avoids waiting but does not prevent the underlying race; retrying the whole batch is expensive."
+  },
+  {
+    id: 5,
+    topic: "Indexing Strategy",
+    text: "An Avaloq report query filters on STATUS = 'ACTIVE' across 10 million rows where only 0.3% are ACTIVE. A B-tree index on STATUS already exists but the query still performs a full table scan. What is the most effective single change?",
+    options: [
+      { key: "A", text: "Drop the B-tree index and create a bitmap index on STATUS instead, since STATUS has very low cardinality" },
+      { key: "B", text: "Replace the B-tree index with a function-based index: CREATE INDEX ON t_posi (LOWER(status))" },
+      { key: "C", text: "Create a partial (filtered) index using a bitmap join index on STATUS and CLIENT_ID together" },
+      { key: "D", text: "Gather fresh statistics with DBMS_STATS and add a hint /*+ INDEX(t_posi idx_status) */ to force Oracle to trust the existing B-tree index for this low-cardinality high-selectivity value" }
+    ],
+    correct: "A",
+    explanation: "STATUS has very low cardinality (a few distinct values). Bitmap indexes are optimised for exactly this case — they store one bit per row per distinct value and are extremely compact and fast for equality filters on low-cardinality columns in read-heavy OLAP/reporting workloads. B-tree indexes on low-cardinality columns are often ignored by the optimizer because the selectivity calculation makes a full scan seem cheaper."
+  },
+  {
+    id: 6,
+    topic: "Oracle Transaction Pragmas — AUTONOMOUS_TRANSACTION",
+    text: "An Avaloq audit procedure must write an audit row to T_AUDIT_LOG every time a position is modified — even if the calling transaction is later rolled back. What is the correct implementation?",
+    code:
+`CREATE OR REPLACE PROCEDURE log_audit(p_posi_id NUMBER, p_action VARCHAR2) IS
+  -- ??? What goes here ???
+BEGIN
+  INSERT INTO t_audit_log(posi_id, action, logged_at)
+  VALUES (p_posi_id, p_action, SYSTIMESTAMP);
+  COMMIT;
+END;`,
+    options: [
+      { key: "A", text: "PRAGMA EXCEPTION_INIT(audit_error, -20001) — this makes the INSERT independent of the caller" },
+      { key: "B", text: "PRAGMA AUTONOMOUS_TRANSACTION — this causes the procedure to run in a separate transaction; its own COMMIT does not affect the calling transaction and the audit row persists even if the caller rolls back" },
+      { key: "C", text: "PRAGMA RESTRICT_REFERENCES(log_audit, WNDS) — this prevents write conflicts" },
+      { key: "D", text: "No pragma is needed; just issue a SAVEPOINT before the INSERT and release it after COMMIT" }
+    ],
+    correct: "B",
+    explanation: "PRAGMA AUTONOMOUS_TRANSACTION detaches the procedure into its own independent transaction. Its COMMIT commits only the audit INSERT, completely independent of the caller's transaction state. If the caller later rolls back, the audit row is already committed and persisted. The other pragmas serve entirely different purposes."
+  },
+  {
+    id: 7,
+    topic: "NULL Handling in Subqueries",
+    text: "The query below is intended to find clients NOT in the VIP list. The VIP_CLIENT table has 50 rows, but one row has a NULL client_id. What does the query return?",
+    code:
+`SELECT c.client_id, c.client_name
+FROM   clients c
+WHERE  c.client_id NOT IN (
+         SELECT v.client_id FROM vip_client v
+       );`,
+    options: [
+      { key: "A", text: "All non-VIP clients, correctly ignoring the NULL row" },
+      { key: "B", text: "Zero rows — because NOT IN with a NULL in the subquery makes every comparison evaluate to UNKNOWN, causing the outer WHERE clause to filter out all rows" },
+      { key: "C", text: "An ORA-01722 invalid number error because NULL cannot be compared" },
+      { key: "D", text: "All clients including VIP clients, since NULL breaks the IN condition" }
+    ],
+    correct: "B",
+    explanation: "In SQL three-valued logic, `x NOT IN (…, NULL, …)` is equivalent to `x != NULL` for the NULL element, which evaluates to UNKNOWN. ANY unknown in a NOT IN list causes the entire predicate to be UNKNOWN (not TRUE), so Oracle excludes every row. The fix is to add WHERE v.client_id IS NOT NULL in the subquery, or rewrite as a NOT EXISTS correlated subquery."
+  },
+  {
+    id: 8,
+    topic: "Upsert — MERGE Statement",
+    text: "An Avaloq end-of-day job must synchronise positions from a staging table into the master T_POSI table: update the amount if the row exists, insert it if it does not. Which approach is correct and atomic?",
+    code:
+`-- staging_posi(posi_id, client_id, new_amount)`,
+    options: [
+      { key: "A", text: "Use separate UPDATE then INSERT in a loop, checking SQL%ROWCOUNT after each UPDATE" },
+      { key: "B", text: "MERGE INTO avaloq.t_posi p USING staging_posi s ON (p.posi_id = s.posi_id) WHEN MATCHED THEN UPDATE SET p.amount = s.new_amount WHEN NOT MATCHED THEN INSERT (posi_id, client_id, amount) VALUES (s.posi_id, s.client_id, s.new_amount)" },
+      { key: "C", text: "Use INSERT … ON DUPLICATE KEY UPDATE (MySQL syntax) which also works in Oracle 19c+" },
+      { key: "D", text: "Use INSERT ALL with FIRST to handle duplicates in a single pass" }
+    ],
+    correct: "B",
+    explanation: "Oracle's MERGE statement (ISO SQL:2003) is the native, set-based upsert — it atomically handles both UPDATE and INSERT in a single pass over the data with no row-by-row looping and no race condition. Option A has a TOCTOU race between UPDATE and INSERT. Option C is MySQL-only syntax, invalid in Oracle. Option D (INSERT ALL FIRST) is for conditional inserts into multiple tables, not upserts."
+  },
+  {
+    id: 9,
+    topic: "PL/SQL Parameter Passing Modes",
+    text: "An Avaloq procedure calculates a fee and must both receive an input amount and return both a computed fee and a modified input amount to the caller. Which parameter declaration is correct?",
+    code:
+`CREATE OR REPLACE PROCEDURE calc_fee(
+  p_input_amount  ??? NUMBER,
+  p_fee           ??? NUMBER,
+  p_net_amount    ??? NUMBER
+) IS ...`,
+    options: [
+      { key: "A", text: "p_input_amount IN, p_fee IN OUT, p_net_amount OUT — allows reading input, returning the fee back via a variable already set by the caller, and writing the net result" },
+      { key: "B", text: "All three as IN OUT — this is safest because IN OUT parameters can always be read and written" },
+      { key: "C", text: "p_input_amount IN, p_fee OUT, p_net_amount OUT — but this means p_fee cannot receive a pre-computed base from the caller; use IN OUT if the caller pre-sets it" },
+      { key: "D", text: "p_input_amount IN OUT, p_fee IN, p_net_amount OUT — allows modifying the input amount in place and separately outputting the net" }
+    ],
+    correct: "A",
+    explanation: "Oracle PL/SQL has three modes: IN (read-only, default), OUT (write-only to caller), IN OUT (read and write). Here p_input_amount is read-only (IN). p_fee is IN OUT if the caller passes a pre-computed base fee that the procedure adjusts; otherwise OUT suffices. p_net_amount is write-only (OUT). Option B is wasteful and signals poor interface design. Option D modifies the input amount in place which is usually undesirable."
+  },
+  {
+    id: 10,
+    topic: "SARGable Date Filtering",
+    text: "An Avaloq query must retrieve all transactions for the current calendar month. The TRANSACTION table has an index on TXN_DATE. Which WHERE clause is SARGable (uses the index efficiently) and correct?",
+    options: [
+      { key: "A", text: "WHERE TO_CHAR(txn_date,'YYYY-MM') = TO_CHAR(SYSDATE,'YYYY-MM')" },
+      { key: "B", text: "WHERE TRUNC(txn_date,'MM') = TRUNC(SYSDATE,'MM')" },
+      { key: "C", text: "WHERE txn_date >= TRUNC(SYSDATE,'MM') AND txn_date < ADD_MONTHS(TRUNC(SYSDATE,'MM'), 1)" },
+      { key: "D", text: "WHERE EXTRACT(MONTH FROM txn_date) = EXTRACT(MONTH FROM SYSDATE) AND EXTRACT(YEAR FROM txn_date) = EXTRACT(YEAR FROM SYSDATE)" }
+    ],
+    correct: "C",
+    explanation: "Options A, B, and D all wrap TXN_DATE inside a function (TO_CHAR, TRUNC, EXTRACT), making the predicate non-SARGable — Oracle cannot use the column index and must evaluate the function on every row. Option C expresses the range as a closed interval directly on the raw column value using static boundary expressions, allowing the index range scan. This is the standard SARGable date-range pattern in Oracle."
+  }
+];
+
+/* ═══════════════════════════════════════════════════
+   1.  STATE
+═══════════════════════════════════════════════════ */
+let state = {
+  view: 'entry',          // 'entry' | 'question' | 'complete' | 'dashboard'
+  candidate: { fullName: '', candidateNum: '', initials: '', id: '' },
+  currentQ: 0,
+  answers: {},            // { qIndex: optionKey }
+  timer: { total: 20*60, elapsed: 0, interval: null },
+  alerts: [],             // { ts, tsEnd, type, detail }
+  blocked: false,
+  submitted: false,
+  startTime: null,
+  endTime: null,
+  resultToken: null,
+  startupGrace: false,    // true during the first 600 ms to swallow browser transition events
+};
+
+/* ═══════════════════════════════════════════════════
+   2.  STORAGE
+═══════════════════════════════════════════════════ */
+const STORE_KEY = 'avaloq_results_v1';
+
+function saveResult(result) {
+  const all = loadAllResults();
+  const idx = all.findIndex(r => r.token === result.token);
+  if (idx >= 0) all[idx] = result; else all.push(result);
+  localStorage.setItem(STORE_KEY, JSON.stringify(all));
+  broadcastUpdate();
+}
+
+function loadAllResults() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY) || '[]'); }
+  catch { return []; }
+}
+
+function broadcastUpdate() {
+  try { localStorage.setItem('avaloq_sync', Date.now().toString()); } catch {}
+}
+
+window.addEventListener('storage', e => {
+  if (e.key === 'avaloq_sync' && state.view === 'dashboard') renderDashboard();
+});
+
+/* ═══════════════════════════════════════════════════
+   3.  TOKEN ENCODING / DECODING
+═══════════════════════════════════════════════════ */
+function encodeResult(result) {
+  const json = JSON.stringify(result);
+  const bytes = new TextEncoder().encode(json);
+  let bin = '';
+  bytes.forEach(b => bin += String.fromCharCode(b));
+  return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+}
+
+function decodeResult(token) {
+  try {
+    const b64 = token.replace(/-/g,'+').replace(/_/g,'/');
+    const bin = atob(b64);
+    const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch { return null; }
+}
+
+function buildResultObject() {
+  const correct = QUESTIONS.filter((q,i) => state.answers[i] === q.correct).length;
+  const pct = Math.round(correct / QUESTIONS.length * 100);
+  const timeTaken = state.endTime - state.startTime;
+  const qaBreakdown = QUESTIONS.map((q,i) => ({
+    qNum: i+1, topic: q.topic, selected: state.answers[i] || null,
+    correct: q.correct, pass: state.answers[i] === q.correct
+  }));
+  return {
+    token: state.resultToken || crypto.randomUUID(),
+    candidate: { ...state.candidate },
+    score: correct,
+    total: QUESTIONS.length,
+    pct,
+    timeTaken,
+    startTime: state.startTime,
+    endTime: state.endTime,
+    alerts: state.alerts.map(a => ({ ...a })),  // includes tsEnd
+    qaBreakdown,
+    submittedAt: Date.now(),
+  };
+}
+
+/* ═══════════════════════════════════════════════════
+   4.  ROUTING
+═══════════════════════════════════════════════════ */
+function route() {
+  const hash = location.hash;
+  if (hash === '#dashboard') { showDashboard(); return; }
+  if (hash.startsWith('#result=')) {
+    const token = hash.slice('#result='.length);
+    const result = decodeResult(token);
+    if (result) { saveResult(result); showDashboard(); return; }
+  }
+  showScreen('entryScreen');
+}
+
+window.addEventListener('hashchange', route);
+window.addEventListener('DOMContentLoaded', route);
+
+function showScreen(id) {
+  ['entryScreen','questionScreen','completionScreen','dashboardScreen']
+    .forEach(s => document.getElementById(s).classList.toggle('hidden', s !== id));
+  state.view = { entryScreen:'entry', questionScreen:'question',
+                 completionScreen:'complete', dashboardScreen:'dashboard' }[id];
+}
+
+/* ═══════════════════════════════════════════════════
+   5.  CANDIDATE ENTRY
+═══════════════════════════════════════════════════ */
+function getInitials(name) {
+  return name.trim().split(/\s+/).map(w => w[0]?.toUpperCase() || '').join('');
+}
+
+function startAssessment() {
+  const fullName    = document.getElementById('fullName').value.trim();
+  const candidateNum = document.getElementById('candidateNum').value.trim();
+
+  if (!fullName)      { toast('Please enter your Full Name.', 'warn'); return; }
+  if (!candidateNum)  { toast('Please enter your Candidate Number.', 'warn'); return; }
+
+  const initials = getInitials(fullName);
+  state.candidate = { fullName, candidateNum, initials, id: `${initials} / ${candidateNum}` };
+  state.resultToken = crypto.randomUUID();
+  state.startTime   = Date.now();
+  state.answers     = {};
+  state.alerts      = [];
+  state.currentQ    = 0;
+  state.submitted   = false;
+  state.startupGrace = false;
+
+  document.getElementById('candidateId').textContent = state.candidate.id;
+  document.getElementById('statusBar').classList.remove('hidden');
+
+  enterFullscreen(() => {
+    showScreen('questionScreen');
+    renderQuestion();
+    renderNavDots();
+    startTimer();
+    // Activate monitors only after a short grace window so the browser's own
+    // fullscreen-transition events (blur, visibilitychange) don't create false alerts.
+    state.startupGrace = true;
+    setTimeout(() => {
+      state.startupGrace = false;
+      installTamperMonitors();
+    }, 600);
+  });
+}
+
+/* ═══════════════════════════════════════════════════
+   6.  FULLSCREEN
+═══════════════════════════════════════════════════ */
+function enterFullscreen(cb) {
+  const el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+  if (req) {
+    req.call(el).then(() => { if (cb) cb(); }).catch(() => { if (cb) cb(); });
+  } else { if (cb) cb(); }
+}
+
+function exitFullscreenAPI() {
+  const ex = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen;
+  if (ex) ex.call(document).catch(() => {});
+}
+
+function isFullscreen() {
+  return !!(document.fullscreenElement || document.webkitFullscreenElement ||
+            document.mozFullScreenElement || document.msFullscreenElement);
+}
+
+document.addEventListener('fullscreenchange', onFullscreenChange);
+document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+document.addEventListener('mozfullscreenchange', onFullscreenChange);
+document.addEventListener('MSFullscreenChange', onFullscreenChange);
+
+function onFullscreenChange() {
+  if (state.view !== 'question') return;
+  if (!isFullscreen()) {
+    recordAlert('FULLSCREEN_EXIT', 'Candidate exited full-screen mode');
+    block('Full-screen mode exited. Click the button below to return to full-screen and resume your test.');
+  }
+}
+
+/* ═══════════════════════════════════════════════════
+   7.  TAMPER MONITORING
+═══════════════════════════════════════════════════ */
+function installTamperMonitors() {
+  // Page visibility (tab switch / minimize)
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  // Window blur (focus moved to another app)
+  window.addEventListener('blur', onWindowBlur);
+  window.addEventListener('focus', onWindowFocus);
+  // Screen count / multi-screen
+  checkScreenCount();
+  window.addEventListener('resize', checkScreenCount);
+}
+
+function onVisibilityChange() {
+  if (state.view !== 'question') return;
+  if (document.hidden) {
+    recordAlert('TAB_SWITCH', 'Browser tab hidden or window minimised');
+    block('Tab switch or window minimisation detected. Return to full-screen to continue.');
+  } else {
+    // Page became visible again — close the duration window on the last alert.
+    closeLastAlert();
+  }
+}
+
+function onWindowBlur() {
+  if (state.view !== 'question' || state.blocked) return;
+  recordAlert('WINDOW_BLUR', 'Browser window lost focus (possible split-screen or overlay)');
+  updateAlertBadge();
+}
+
+function onWindowFocus() {
+  if (state.view !== 'question') return;
+  closeLastAlert();
+}
+
+function checkScreenCount() {
+  const sc = document.getElementById('screenStatus');
+  if (!sc) return;
+  if (window.screen && window.screen.isExtended !== undefined) {
+    if (window.screen.isExtended) {
+      sc.className = 'badge badge-orange';
+      sc.textContent = '⚠ Multi-Screen';
+      if (state.view === 'question') recordAlert('MULTI_SCREEN', 'Extended/secondary display detected');
+    } else {
+      sc.className = 'badge badge-green';
+      sc.textContent = '🖥 Single Screen';
+    }
+  } else {
+    sc.className = 'badge badge-dim';
+    sc.textContent = '🖥 Screen';
+  }
+}
+
+function recordAlert(type, detail) {
+  // Ignore events fired during the startup grace period (browser's own
+  // fullscreen-transition events routinely fire blur/visibility within ~300 ms).
+  if (state.startupGrace) return;
+  const entry = { ts: Date.now(), tsEnd: null, type, detail };
+  state.alerts.push(entry);
+  updateAlertBadge();
+}
+
+// Stamp tsEnd on the most recent open alert (called when candidate resumes).
+function closeLastAlert() {
+  const open = [...state.alerts].reverse().find(a => a.tsEnd === null);
+  if (open) open.tsEnd = Date.now();
+}
+
+function updateAlertBadge() {
+  const el = document.getElementById('alertCount');
+  if (!el) return;
+  const n = state.alerts.length;
+  if (n === 0) {
+    el.className = 'badge badge-green'; el.textContent = '✓ 0 Alerts';
+  } else if (n <= 2) {
+    el.className = 'badge badge-orange'; el.textContent = `⚠ ${n} Alert${n>1?'s':''}`;
+  } else {
+    el.className = 'badge badge-red'; el.textContent = `🚨 ${n} Alerts`;
+  }
+}
+
+/* ═══════════════════════════════════════════════════
+   8.  BLOCKING OVERLAY
+═══════════════════════════════════════════════════ */
+function block(reason) {
+  if (state.submitted) return;
+  state.blocked = true;
+  document.getElementById('blockReason').textContent = 'Reason: ' + reason;
+  document.getElementById('blockingOverlay').classList.remove('hidden');
+  if (state.timer.interval) { clearInterval(state.timer.interval); state.timer.interval = null; }
+}
+
+function resumeAssessment() {
+  enterFullscreen(() => {
+    if (!isFullscreen()) { toast('Please allow full-screen to continue.','warn'); return; }
+    closeLastAlert();   // stamp duration on the alert that caused the block
+    state.blocked = false;
+    document.getElementById('blockingOverlay').classList.add('hidden');
+    // Restart timer
+    if (!state.submitted && state.timer.elapsed < state.timer.total) {
+      state.timer.interval = setInterval(tickTimer, 1000);
+    }
+  });
+}
+
+/* ═══════════════════════════════════════════════════
+   9.  TIMER
+═══════════════════════════════════════════════════ */
+function startTimer() {
+  updateTimerDisplay();
+  state.timer.interval = setInterval(tickTimer, 1000);
+}
+
+function tickTimer() {
+  state.timer.elapsed++;
+  updateTimerDisplay();
+  if (state.timer.elapsed >= state.timer.total) {
+    clearInterval(state.timer.interval);
+    submitAssessment(true);
+  }
+}
+
+function updateTimerDisplay() {
+  const rem = Math.max(0, state.timer.total - state.timer.elapsed);
+  const m = String(Math.floor(rem / 60)).padStart(2,'0');
+  const s = String(rem % 60).padStart(2,'0');
+  const el = document.getElementById('timerDisplay');
+  if (!el) return;
+  el.textContent = `⏱ ${m}:${s}`;
+  el.className = '';
+  if (rem <= 60)  el.classList.add('danger');
+  else if (rem <= 300) el.classList.add('warn');
+}
+
+/* ═══════════════════════════════════════════════════
+   10. QUESTIONS
+═══════════════════════════════════════════════════ */
+function renderQuestion() {
+  const q   = QUESTIONS[state.currentQ];
+  const ans = state.answers[state.currentQ];
+  const done = state.submitted;
+  const card = document.getElementById('qCard');
+
+  let codeBlock = '';
+  if (q.code) codeBlock = `<div class="q-code">${escHtml(q.code)}</div>`;
+
+  let optionsHtml = q.options.map(opt => {
+    let cls = 'q-option';
+    if (ans === opt.key)        cls += ' selected';
+    if (done && opt.key === q.correct)  cls += ' correct';
+    if (done && ans === opt.key && ans !== q.correct) cls += ' wrong';
+    return `<div class="${cls}" data-key="${opt.key}" onclick="selectOption(${state.currentQ},'${opt.key}')">
+      <div class="q-option-key">${opt.key}</div>
+      <div class="q-option-text">${escHtml(opt.text)}</div>
+    </div>`;
+  }).join('');
+
+  let explainHtml = '';
+  if (done) explainHtml = `<div class="q-explain"><strong>Explanation:</strong> ${escHtml(q.explanation)}</div>`;
+
+  card.innerHTML = `
+    <div class="q-topic">${escHtml(q.topic)}</div>
+    <div class="q-text">${escHtml(q.text)}</div>
+    ${codeBlock}
+    <div class="q-options">${optionsHtml}</div>
+    ${explainHtml}
+  `;
+
+  document.getElementById('qProgressLabel').textContent =
+    `Question ${state.currentQ + 1} of ${QUESTIONS.length}`;
+  document.getElementById('prevBtn').disabled = state.currentQ === 0;
+  document.getElementById('nextBtn').textContent =
+    state.currentQ === QUESTIONS.length - 1 ? 'Finish →' : 'Next →';
+}
+
+function renderNavDots() {
+  const wrap = document.getElementById('qNavDots');
+  wrap.innerHTML = QUESTIONS.map((_,i) => {
+    let cls = 'q-dot';
+    if (state.submitted) {
+      cls += state.answers[i] === QUESTIONS[i].correct ? ' correct' : ' wrong';
+    } else {
+      if (i === state.currentQ)   cls += ' current';
+      else if (state.answers[i])  cls += ' answered';
+    }
+    return `<div class="${cls}" onclick="goToQuestion(${i})">${i+1}</div>`;
+  }).join('');
+}
+
+function goToQuestion(i) {
+  state.currentQ = i;
+  renderQuestion();
+  renderNavDots();
+}
+
+function navigate(dir) {
+  const next = state.currentQ + dir;
+  if (next < 0 || next >= QUESTIONS.length) return;
+  goToQuestion(next);
+}
+
+function selectOption(qIdx, key) {
+  if (state.submitted) return;
+  state.answers[qIdx] = key;
+  renderQuestion();
+  renderNavDots();
+}
+
+/* ═══════════════════════════════════════════════════
+   11. SUBMIT
+═══════════════════════════════════════════════════ */
+function submitAssessment(autoSubmit) {
+  if (state.submitted) return;
+  if (!autoSubmit) {
+    const answered = Object.keys(state.answers).length;
+    if (answered < QUESTIONS.length) {
+      const rem = QUESTIONS.length - answered;
+      if (!confirm(`You have ${rem} unanswered question${rem>1?'s':''}. Submit anyway?`)) return;
+    }
+  }
+  state.submitted = true;
+  state.endTime = Date.now();
+  if (state.timer.interval) { clearInterval(state.timer.interval); state.timer.interval = null; }
+
+  // Close any still-open alert duration windows
+  state.alerts.forEach(a => { if (a.tsEnd === null) a.tsEnd = state.endTime; });
+
+  // Exit fullscreen
+  exitFullscreenAPI();
+  document.removeEventListener('visibilitychange', onVisibilityChange);
+  window.removeEventListener('blur', onWindowBlur);
+  window.removeEventListener('focus', onWindowFocus);
+
+  const result = buildResultObject();
+  state.resultToken = result.token;
+  saveResult(result);
+
+  // Show review briefly then go to completion
+  renderQuestion();
+  renderNavDots();
+  setTimeout(() => showCompletion(result), 400);
+}
+
+/* ═══════════════════════════════════════════════════
+   12. COMPLETION
+═══════════════════════════════════════════════════ */
+function showCompletion(result) {
+  showScreen('completionScreen');
+  document.getElementById('statusBar').classList.add('hidden');
+
+  const pct = result.pct;
+  const circle = document.getElementById('scoreCircle');
+  circle.style.borderColor = pct >= 70 ? 'var(--green)' : pct >= 40 ? 'var(--orange)' : 'var(--red)';
+  document.getElementById('scorePct').textContent = pct + '%';
+  document.getElementById('scoreFrac').textContent = `${result.score}/${result.total}`;
+  document.getElementById('completionSubtitle').textContent =
+    `${result.candidate.fullName}  ·  ${result.candidate.id}`;
+
+  const timeSecs = Math.round(result.timeTaken / 1000);
+  const mm = Math.floor(timeSecs/60), ss = timeSecs%60;
+  const grade = pct >= 80 ? 'Excellent' : pct >= 60 ? 'Good' : pct >= 40 ? 'Fair' : 'Needs Improvement';
+
+  document.getElementById('resultMeta').innerHTML = `
+    <div class="rm"><div class="rm-label">Time Taken</div><div class="rm-val">${mm}m ${ss}s</div></div>
+    <div class="rm"><div class="rm-label">Focus Alerts</div><div class="rm-val" style="color:${result.alerts.length>0?'var(--red)':'var(--green)'}">
+      ${result.alerts.length === 0 ? '✓ Clean Session' : '⚠ ' + result.alerts.length + ' Alert' + (result.alerts.length>1?'s':'')}</div></div>
+    <div class="rm"><div class="rm-label">Performance</div><div class="rm-val">${grade}</div></div>
+    <div class="rm"><div class="rm-label">Submitted</div><div class="rm-val">${new Date(result.submittedAt).toLocaleTimeString()}</div></div>
+  `;
+
+  const token  = encodeResult(result);
+  const link   = location.origin + location.pathname + '#result=' + token;
+  document.getElementById('copyLinkPreview').textContent = link;
+  document.getElementById('copyLinkBtn').dataset.link = link;
+
+  // Alert summary — render after the meta grid
+  const summaryEl = document.getElementById('alertSummary');
+  if (summaryEl) {
+    if (result.alerts.length > 0) {
+      summaryEl.classList.remove('hidden');
+      document.getElementById('alertSummaryBody').innerHTML =
+        buildAlertSummaryHtml(result.alerts, result.startTime);
+    } else {
+      summaryEl.classList.add('hidden');
+    }
+  }
+}
+
+function copyResultLink() {
+  const link = document.getElementById('copyLinkBtn').dataset.link;
+  if (!link) return;
+  navigator.clipboard.writeText(link).then(() => toast('Result link copied to clipboard! ✓','ok'))
+    .catch(() => { prompt('Copy this link:', link); });
+}
+
+/* ═══════════════════════════════════════════════════
+   13. DASHBOARD
+═══════════════════════════════════════════════════ */
+function showDashboard() {
+  showScreen('dashboardScreen');
+  document.getElementById('statusBar').classList.add('hidden');
+  renderDashboard();
+}
+
+function renderDashboard() {
+  const all = loadAllResults();
+  const total = all.length;
+  const avg   = total ? Math.round(all.reduce((s,r) => s + r.pct, 0) / total) : null;
+  const clean = all.filter(r => r.alerts.length === 0).length;
+
+  document.getElementById('mTotal').textContent = total;
+  document.getElementById('mAvg').textContent   = avg !== null ? avg + '%' : '—';
+  document.getElementById('mClean').textContent = clean;
+
+  const wrap = document.getElementById('resultsTableWrap');
+  if (total === 0) {
+    wrap.innerHTML = `<div class="empty-state"><div class="es-icon">📋</div><p>No candidate results yet.<br>Results appear here automatically when candidates share their result link with you.</p></div>`;
+    return;
+  }
+
+  const sorted = [...all].sort((a,b) => b.submittedAt - a.submittedAt);
+  const rows = sorted.map((r,i) => {
+    const ts = new Date(r.submittedAt).toLocaleString();
+    const timeSec = Math.round(r.timeTaken / 1000);
+    const mm = Math.floor(timeSec/60), ss = timeSec%60;
+    const alertBadge = r.alerts.length === 0
+      ? `<span class="badge badge-green">✓ Clean</span>`
+      : `<span class="badge badge-red">⚠ ${r.alerts.length}</span>`;
+    const scoreBadge = r.pct >= 70
+      ? `<span class="badge badge-green">${r.score}/${r.total} (${r.pct}%)</span>`
+      : r.pct >= 40
+        ? `<span class="badge badge-orange">${r.score}/${r.total} (${r.pct}%)</span>`
+        : `<span class="badge badge-red">${r.score}/${r.total} (${r.pct}%)</span>`;
+    return `
+      <tr onclick="toggleExpand('exp-${i}')" data-idx="${i}" title="Click to expand">
+        <td><strong>${escHtml(r.candidate.id)}</strong></td>
+        <td>${escHtml(r.candidate.fullName)}</td>
+        <td>${scoreBadge}</td>
+        <td>${mm}m ${ss}s</td>
+        <td>${alertBadge}</td>
+        <td style="font-size:.78rem;color:var(--text-dim)">${ts}</td>
+        <td><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();deleteResult('${r.token}')"
+            style="color:var(--red);border-color:var(--red);padding:.2rem .6rem">✕</button></td>
+      </tr>
+      <tr id="exp-${i}" class="expand-row hidden">
+        <td colspan="7">${buildExpandHtml(r)}</td>
+      </tr>`;
+  }).join('');
+
+  wrap.innerHTML = `
+    <table>
+      <thead><tr>
+        <th>Identifier</th><th>Full Name</th><th>Score</th>
+        <th>Time Taken</th><th>Focus Alerts</th><th>Submitted</th><th>Actions</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+function buildExpandHtml(r) {
+  // Tamper / focus event summary using shared helper
+  const logHtml = buildAlertSummaryHtml(r.alerts, r.startTime);
+
+  // Q&A breakdown
+  const qaRows = r.qaBreakdown.map(qa => {
+    const q = QUESTIONS.find(q => q.id === qa.qNum);
+    const selOpt  = q?.options.find(o => o.key === qa.selected);
+    const corrOpt = q?.options.find(o => o.key === qa.correct);
+    const cls = qa.pass ? 'q-correct' : 'q-wrong';
+    const icon = qa.pass ? '✓' : '✗';
+    return `<tr class="${cls}">
+      <td style="text-align:center">${qa.qNum}</td>
+      <td style="font-size:.78rem;max-width:200px">${escHtml(qa.topic)}</td>
+      <td>${escHtml(selOpt?.text || (qa.selected ? qa.selected : 'No answer'))}</td>
+      <td>${escHtml(corrOpt?.text || qa.correct)}</td>
+      <td style="text-align:center;font-weight:700;color:${qa.pass?'var(--green)':'var(--red)'}">${icon}</td>
+    </tr>`;
+  }).join('');
+
+  return `<div class="expand-inner">
+    <h4>⚠ Tamper / Focus Event Log</h4>
+    ${logHtml}
+    <h4>📋 Question-by-Question Breakdown</h4>
+    <div style="overflow-x:auto">
+      <table class="qa-table">
+        <thead><tr><th>#</th><th>Topic</th><th>Candidate's Answer</th><th>Correct Answer</th><th>Result</th></tr></thead>
+        <tbody>${qaRows}</tbody>
+      </table>
+    </div>
+  </div>`;
+}
+
+function toggleExpand(id) {
+  const row = document.getElementById(id);
+  if (row) row.classList.toggle('hidden');
+}
+
+function deleteResult(token) {
+  if (!confirm('Delete this candidate\'s result?')) return;
+  const all = loadAllResults().filter(r => r.token !== token);
+  localStorage.setItem(STORE_KEY, JSON.stringify(all));
+  broadcastUpdate();
+  renderDashboard();
+  toast('Result deleted.', 'warn');
+}
+
+function clearAllResults() {
+  if (!confirm('Delete ALL candidate results? This cannot be undone.')) return;
+  localStorage.removeItem(STORE_KEY);
+  broadcastUpdate();
+  renderDashboard();
+  toast('All results cleared.', 'warn');
+}
+
+function copyDashLink() {
+  const link = location.origin + location.pathname + '#dashboard';
+  navigator.clipboard.writeText(link).then(() => toast('Dashboard link copied! ✓','ok'))
+    .catch(() => { prompt('Copy this link:', link); });
+}
+
+function exportCSV() {
+  const all = loadAllResults();
+  if (!all.length) { toast('No results to export.','warn'); return; }
+  const hdr = ['Identifier','Full Name','Score','Percentage','Time (s)','Focus Alerts','Submitted At'];
+  const rows = all.map(r => [
+    `"${r.candidate.id}"`, `"${r.candidate.fullName}"`,
+    `${r.score}/${r.total}`, `${r.pct}%`,
+    Math.round(r.timeTaken/1000),
+    r.alerts.length,
+    `"${new Date(r.submittedAt).toLocaleString()}"`
+  ]);
+  const csv = [hdr, ...rows].map(r => r.join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `avaloq_results_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  toast('CSV exported.','ok');
+}
+
+/* ═══════════════════════════════════════════════════
+   14. INPUT RESTRICTIONS
+═══════════════════════════════════════════════════ */
+document.addEventListener('contextmenu', e => {
+  if (state.view === 'question') { e.preventDefault(); recordAlert('CONTEXT_MENU','Right-click attempted'); }
+});
+document.addEventListener('keydown', e => {
+  if (state.view !== 'question') return;
+  // Block copy / cut / paste
+  if ((e.ctrlKey || e.metaKey) && ['c','x','v','u'].includes(e.key.toLowerCase())) {
+    e.preventDefault();
+    recordAlert('KEY_BLOCK', `Blocked key: Ctrl+${e.key.toUpperCase()}`);
+  }
+  // Block F12 / F5
+  if (e.key === 'F12' || e.key === 'F5') {
+    e.preventDefault();
+    recordAlert('KEY_BLOCK', `Blocked key: ${e.key}`);
+  }
+  // Block Escape (would exit fullscreen without our handler catching it first on some browsers)
+  if (e.key === 'Escape') {
+    // Let fullscreenchange handle it; just record it
+    recordAlert('ESC_KEY', 'Escape key pressed');
+  }
+});
+document.addEventListener('copy',  e => { if (state.view==='question') e.preventDefault(); });
+document.addEventListener('cut',   e => { if (state.view==='question') e.preventDefault(); });
+document.addEventListener('paste', e => { if (state.view==='question') e.preventDefault(); });
+
+/* ═══════════════════════════════════════════════════
+   15. UTILITY
+═══════════════════════════════════════════════════ */
+
+// Plain-English label and interviewer note for each alert type.
+const ALERT_META = {
+  FULLSCREEN_EXIT: {
+    label: 'Exited full-screen',
+    note:  'Candidate pressed Escape or used a browser control to leave full-screen. Test was paused and questions hidden until they returned.',
+  },
+  TAB_SWITCH: {
+    label: 'Switched tab / minimised window',
+    note:  'Browser tab became hidden or the window was minimised. The assessment was blocked until the candidate returned.',
+  },
+  WINDOW_BLUR: {
+    label: 'Window lost focus',
+    note:  'The browser window lost keyboard and mouse focus — another application, overlay, or split-screen may have been in use. The timer kept running.',
+  },
+  MULTI_SCREEN: {
+    label: 'Secondary display detected',
+    note:  'The browser reported an extended display (second monitor or TV). Content on other screens is not visible to this tool.',
+  },
+  CONTEXT_MENU: {
+    label: 'Right-click attempted',
+    note:  'Candidate right-clicked during the assessment. The menu was blocked.',
+  },
+  KEY_BLOCK: {
+    label: 'Restricted key combination',
+    note:  'A blocked keyboard shortcut was pressed (copy, cut, paste, view-source, DevTools, or hard-refresh).',
+  },
+  ESC_KEY: {
+    label: 'Escape key pressed',
+    note:  'Escape was pressed, which can trigger a full-screen exit on some browsers. Logged for reference.',
+  },
+};
+
+// Format milliseconds as "Xs" / "Xm Ys" / "ongoing".
+function fmtDuration(ms) {
+  if (ms === null || ms === undefined || ms < 0) return 'ongoing';
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s}s`;
+  return `${Math.floor(s/60)}m ${s%60}s`;
+}
+
+// Offset from test start, e.g. "at 3m 12s".
+function fmtOffset(ts, startTime) {
+  const s = Math.round((ts - startTime) / 1000);
+  if (s < 60) return `at ${s}s`;
+  return `at ${Math.floor(s/60)}m ${s%60}s`;
+}
+
+// Build a human-readable alert summary for both the completion screen and dashboard.
+// startTime is the test start timestamp in ms.
+function buildAlertSummaryHtml(alerts, startTime) {
+  if (!alerts || alerts.length === 0) {
+    return `<div style="color:var(--green);font-size:.85rem;padding:.5rem 0">
+      ✓ No focus or tamper events recorded — clean session.
+    </div>`;
+  }
+
+  const rows = alerts.map((a, i) => {
+    const meta     = ALERT_META[a.type] || { label: a.type, note: a.detail };
+    const offset   = fmtOffset(a.ts, startTime);
+    const duration = a.tsEnd ? fmtDuration(a.tsEnd - a.ts) : 'ongoing at submit';
+    const wallTime = new Date(a.ts).toLocaleTimeString();
+
+    // Severity colour: key/right-click events are low-severity (dim), blur is medium, the rest are high.
+    const isMedium = a.type === 'WINDOW_BLUR' || a.type === 'MULTI_SCREEN';
+    const isLow    = a.type === 'CONTEXT_MENU' || a.type === 'KEY_BLOCK' || a.type === 'ESC_KEY';
+    const dotColor = isLow ? 'var(--text-dim)' : isMedium ? 'var(--orange)' : 'var(--red)';
+
+    return `
+      <tr>
+        <td style="text-align:center;font-weight:700;color:var(--text-dim)">${i+1}</td>
+        <td>${wallTime}<br><span style="font-size:.72rem;color:var(--text-dim)">${offset}</span></td>
+        <td><span style="color:${dotColor};font-weight:600">${escHtml(meta.label)}</span></td>
+        <td style="font-variant-numeric:tabular-nums">${escHtml(duration)}</td>
+        <td style="font-size:.78rem;color:var(--text-dim);line-height:1.4">${escHtml(meta.note)}</td>
+      </tr>`;
+  }).join('');
+
+  return `
+    <div style="overflow-x:auto">
+      <table class="qa-table" style="font-size:.82rem">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Time (wall clock / offset)</th>
+            <th>Event</th>
+            <th>Duration away</th>
+            <th>Interviewer note</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
+function escHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+let toastTimer = null;
+function toast(msg, type) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.borderColor = type === 'ok' ? 'var(--green)' : type === 'warn' ? 'var(--orange)' : 'var(--border)';
+  el.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+</script>
+</body>
+</html>
