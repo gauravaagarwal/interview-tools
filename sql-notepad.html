@@ -1,0 +1,1797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SQL Interview Notepad — Avaloq</title>
+<style>
+/* ─── Reset & Design Tokens ───────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:        #0d1117;
+  --surface:   #161b22;
+  --surface2:  #21262d;
+  --surface3:  #2d333b;
+  --border:    #30363d;
+  --accent:    #58a6ff;
+  --accent2:   #1f6feb;
+  --green:     #3fb950;
+  --red:       #f85149;
+  --orange:    #d29922;
+  --purple:    #bc8cff;
+  --cyan:      #39c5cf;
+  --yellow:    #e3b341;
+  --text:      #c9d1d9;
+  --text-dim:  #8b949e;
+  --radius:    7px;
+  --bar-h:     44px;
+}
+html, body {
+  height: 100%; overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5;
+}
+button { cursor: pointer; border: none; outline: none; font: inherit; }
+textarea, input, select { font: inherit; }
+
+/* ─── Utility ─────────────────────────────────────────────────────── */
+.hidden { display: none !important; }
+.badge { display: inline-flex; align-items: center; gap: .3rem; padding: .12rem .5rem;
+         border-radius: 20px; font-size: .72rem; font-weight: 600; white-space: nowrap; }
+.badge-green  { background: rgba(63,185,80,.18);  color: var(--green); }
+.badge-orange { background: rgba(210,153,34,.18); color: var(--orange); }
+.badge-blue   { background: rgba(88,166,255,.18); color: var(--accent); }
+.badge-dim    { background: var(--surface2); color: var(--text-dim); border: 1px solid var(--border); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
+       padding: .4rem 1rem; border-radius: var(--radius); font-weight: 600; font-size: .82rem;
+       transition: opacity .15s, transform .1s; border: 1px solid transparent; }
+.btn:hover  { opacity: .85; }
+.btn:active { transform: scale(.97); }
+.btn-primary { background: var(--accent2); color: #fff; border-color: var(--accent); }
+.btn-ghost   { background: transparent; color: var(--text-dim); border-color: var(--border); }
+.btn-green   { background: rgba(63,185,80,.18); color: var(--green); border-color: var(--green); }
+.btn-red     { background: rgba(248,81,73,.13); color: var(--red); border-color: var(--red); }
+.btn-sm { padding: .28rem .7rem; font-size: .77rem; }
+
+/* ─── Top Bar ─────────────────────────────────────────────────────── */
+#topBar {
+  position: fixed; top: 0; left: 0; right: 0; height: var(--bar-h); z-index: 1000;
+  background: var(--surface); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 1rem; gap: .8rem;
+}
+.tb-left  { display: flex; align-items: center; gap: .7rem; }
+.tb-right { display: flex; align-items: center; gap: .5rem; flex-wrap: nowrap; }
+.tb-logo  { font-weight: 700; font-size: .85rem; color: var(--accent); letter-spacing: .04em; white-space: nowrap; }
+.tb-sep   { width: 1px; height: 20px; background: var(--border); }
+#candidateBadge { font-size: .75rem; }
+#timerDisplay {
+  font-variant-numeric: tabular-nums; font-weight: 700; font-size: .85rem;
+  padding: .18rem .55rem; border-radius: 6px; background: var(--surface2);
+  border: 1px solid var(--border); color: var(--text); white-space: nowrap;
+}
+#timerDisplay.warn   { color: var(--orange); border-color: var(--orange); }
+#timerDisplay.danger { color: var(--red); border-color: var(--red); animation: pulse .7s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+#problemSelect {
+  background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius);
+  color: var(--text); padding: .3rem .6rem; font-size: .8rem; max-width: 220px;
+}
+
+/* ─── Monitor badges (screen status + alert count) ────────────────── */
+#screenStatus { font-size: .72rem; white-space: nowrap; }
+#alertCount   { font-size: .72rem; white-space: nowrap; cursor: pointer; }
+#alertCount:hover { opacity: .8; }
+
+/* Tab-switch warning banner — appears below the top bar */
+#tabWarningBanner {
+  display: none;
+  position: fixed; top: var(--bar-h); left: 0; right: 0; z-index: 990;
+  background: rgba(248,81,73,.13); border-bottom: 2px solid var(--red);
+  padding: .45rem 1.2rem; font-size: .82rem; font-weight: 600;
+  color: var(--red); align-items: center; justify-content: space-between; gap: 1rem;
+}
+#tabWarningBanner.show { display: flex; }
+#tabWarningBanner .twb-msg { display: flex; align-items: center; gap: .5rem; }
+#tabWarningBanner button  {
+  background: transparent; border: 1px solid var(--red); border-radius: 5px;
+  color: var(--red); padding: .18rem .65rem; font-size: .75rem; font-weight: 600;
+  cursor: pointer; white-space: nowrap;
+}
+#tabWarningBanner button:hover { background: rgba(248,81,73,.15); }
+
+/* Alert log panel (slide-down, toggled by clicking alert badge) */
+#alertLogPanel {
+  display: none;
+  position: fixed; top: calc(var(--bar-h)); right: 0; z-index: 980;
+  width: 360px; max-height: 320px; overflow-y: auto;
+  background: var(--surface); border: 1px solid var(--border);
+  border-top: none; border-radius: 0 0 var(--radius) var(--radius);
+  box-shadow: 0 8px 24px rgba(0,0,0,.5);
+}
+#alertLogPanel.show { display: block; }
+.alp-header {
+  padding: .5rem .9rem; border-bottom: 1px solid var(--border);
+  font-size: .75rem; font-weight: 600; color: var(--text-dim);
+  text-transform: uppercase; letter-spacing: .05em;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.alp-entry {
+  padding: .4rem .9rem; border-bottom: 1px solid var(--border);
+  font-size: .78rem; line-height: 1.45; display: flex; gap: .6rem; align-items: flex-start;
+}
+.alp-entry:last-child { border-bottom: none; }
+.alp-entry .alp-time { color: var(--text-dim); font-variant-numeric: tabular-nums;
+                        white-space: nowrap; font-size: .72rem; padding-top: .05rem; }
+.alp-entry .alp-msg  { color: var(--text); }
+.alp-entry.sev-high  { border-left: 3px solid var(--red); }
+.alp-entry.sev-med   { border-left: 3px solid var(--orange); }
+.alp-entry.sev-low   { border-left: 3px solid var(--text-dim); }
+.alp-empty { padding: .8rem .9rem; font-size: .8rem; color: var(--green); }
+
+/* ─── Layout ──────────────────────────────────────────────────────── */
+#layout {
+  position: fixed; top: var(--bar-h); left: 0; right: 0; bottom: 0;
+  display: grid;
+  grid-template-columns: var(--left-w, 420px) 5px 1fr;
+  grid-template-rows: 1fr;
+  overflow: hidden;
+}
+
+/* ─── Left Panel ──────────────────────────────────────────────────── */
+#leftPanel {
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--surface);
+}
+#leftTabs {
+  display: flex; border-bottom: 1px solid var(--border); flex-shrink: 0;
+}
+.ltab {
+  padding: .55rem 1rem; font-size: .8rem; font-weight: 600; color: var(--text-dim);
+  border-bottom: 2px solid transparent; cursor: pointer; transition: color .15s;
+  user-select: none; white-space: nowrap;
+}
+.ltab:hover { color: var(--text); }
+.ltab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* Problem pane */
+#problemPane {
+  flex: 1; overflow-y: auto; padding: 1.1rem 1.2rem; display: flex; flex-direction: column; gap: .9rem;
+}
+.prob-meta { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.prob-title { font-size: 1rem; font-weight: 700; line-height: 1.4; }
+.prob-body  { font-size: .86rem; color: var(--text); line-height: 1.65; white-space: pre-wrap; }
+.prob-hint  {
+  background: rgba(88,166,255,.07); border: 1px solid rgba(88,166,255,.2);
+  border-radius: var(--radius); padding: .6rem .9rem;
+  font-size: .81rem; color: var(--text-dim); line-height: 1.55;
+}
+.prob-hint strong { color: var(--accent); }
+
+/* Schema pane */
+#schemaPane {
+  flex: 1; overflow-y: auto; padding: .8rem;
+  display: flex; flex-direction: column; gap: .5rem;
+}
+.schema-table { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.schema-table-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: .5rem .8rem; background: var(--surface2); cursor: pointer;
+  user-select: none; gap: .5rem;
+}
+.schema-table-header:hover { background: var(--surface3); }
+.schema-table-name { font-weight: 700; font-size: .83rem; color: var(--accent); font-family: 'Cascadia Code','Fira Code','Consolas',monospace; }
+.schema-table-desc { font-size: .75rem; color: var(--text-dim); }
+.schema-chevron { font-size: .7rem; color: var(--text-dim); transition: transform .2s; }
+.schema-chevron.open { transform: rotate(90deg); }
+.schema-cols { display: none; }
+.schema-cols.open { display: block; }
+.schema-cols table { width: 100%; border-collapse: collapse; }
+.schema-cols td, .schema-cols th {
+  padding: .32rem .8rem; font-size: .77rem; border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.schema-cols th { background: rgba(0,0,0,.2); color: var(--text-dim); font-weight: 600;
+                   text-transform: uppercase; letter-spacing: .04em; font-size: .68rem; }
+.schema-cols tr:last-child td { border-bottom: none; }
+.col-name { font-family: 'Cascadia Code','Fira Code','Consolas',monospace; color: var(--text); font-weight: 600; }
+.col-type { font-family: 'Cascadia Code','Fira Code','Consolas',monospace; color: var(--cyan); }
+.col-pk   { color: var(--yellow); font-size: .68rem; font-weight: 700; }
+.col-fk   { color: var(--purple); font-size: .68rem; font-weight: 700; }
+.col-nn   { color: var(--text-dim); font-size: .68rem; }
+.col-desc { color: var(--text-dim); font-size: .75rem; }
+
+/* ─── Drag Divider ────────────────────────────────────────────────── */
+#divider {
+  background: var(--border); cursor: col-resize; transition: background .15s;
+  position: relative; z-index: 10;
+}
+#divider:hover, #divider.dragging { background: var(--accent); }
+#divider::after {
+  content: ''; position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%,-50%);
+  width: 1px; height: 32px; background: var(--accent2); border-radius: 2px; opacity: .5;
+}
+
+/* ─── Right Panel (Editor) ────────────────────────────────────────── */
+#rightPanel {
+  display: flex; flex-direction: column; overflow: hidden; background: var(--bg);
+}
+#editorToolbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: .4rem .8rem; border-bottom: 1px solid var(--border);
+  background: var(--surface); flex-shrink: 0; gap: .5rem; flex-wrap: wrap;
+}
+.et-left  { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.et-right { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.et-label { font-size: .75rem; font-weight: 600; color: var(--text-dim); white-space: nowrap; }
+#lineCount { font-size: .72rem; color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Editor container: line numbers + textarea */
+#editorWrap {
+  flex: 1; display: flex; overflow: hidden; position: relative;
+  background: var(--bg);
+}
+#lineNumbers {
+  flex-shrink: 0; width: 46px; overflow: hidden;
+  background: var(--surface); border-right: 1px solid var(--border);
+  padding: .9rem 0; text-align: right;
+  font-family: 'Cascadia Code','Fira Code','Consolas',monospace;
+  font-size: 13.5px; line-height: 1.65; color: var(--text-dim);
+  user-select: none; pointer-events: none;
+  position: relative; z-index: 2;
+}
+#lineNumbers span { display: block; padding-right: 10px; }
+#sqlEditor {
+  /* Sits above the mirror; text is transparent so only the mirror's
+     coloured spans are visible — the caret and selection still show. */
+  position: absolute;
+  top: 0; left: 46px; right: 0; bottom: 0;
+  resize: none; border: none; outline: none;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--accent);
+  font-family: 'Cascadia Code','Fira Code','Consolas',monospace;
+  font-size: 13.5px; line-height: 1.65;
+  padding: .9rem .9rem .9rem .7rem;
+  tab-size: 2; overflow-y: auto; overflow-x: auto; white-space: pre;
+  z-index: 2;
+  -webkit-text-fill-color: transparent; /* Safari/Chrome: suppresses fill without hiding caret */
+}
+#sqlEditor::selection {
+  background: rgba(88,166,255,.30);
+  -webkit-text-fill-color: transparent;
+}
+
+/* Autocomplete dropdown */
+#autocomplete {
+  position: absolute; z-index: 500;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgba(0,0,0,.5); min-width: 200px; max-width: 320px;
+  max-height: 200px; overflow-y: auto; display: none;
+}
+.ac-item {
+  padding: .38rem .75rem; font-family: 'Cascadia Code','Fira Code','Consolas',monospace;
+  font-size: .8rem; cursor: pointer; display: flex; align-items: center; gap: .5rem;
+}
+.ac-item:hover, .ac-item.active { background: var(--surface2); }
+.ac-kind { font-size: .65rem; padding: .08rem .3rem; border-radius: 3px; font-family: sans-serif;
+           font-weight: 600; flex-shrink: 0; }
+.ac-kw   { background: rgba(88,166,255,.2);  color: var(--accent); }
+.ac-fn   { background: rgba(188,140,255,.2); color: var(--purple); }
+.ac-tbl  { background: rgba(63,185,80,.2);   color: var(--green); }
+.ac-col  { background: rgba(57,197,207,.2);  color: var(--cyan); }
+.ac-snip { background: rgba(210,153,34,.2);  color: var(--orange); }
+
+/* Syntax highlight mirror — sits behind the transparent textarea */
+#highlightMirror {
+  position: absolute;
+  top: 0; left: 46px; right: 0; bottom: 0;
+  background: var(--bg);
+  font-family: 'Cascadia Code','Fira Code','Consolas',monospace;
+  font-size: 13.5px; line-height: 1.65;
+  padding: .9rem .9rem .9rem .7rem;
+  white-space: pre; overflow: hidden; pointer-events: none;
+  tab-size: 2;
+  z-index: 1;
+  /* Base text colour for unclassified tokens */
+  color: var(--text);
+  word-break: normal;
+}
+/* Syntax token colours */
+.t-kw   { color: #ff7b72; }   /* keywords    */
+.t-fn   { color: #d2a8ff; }   /* functions   */
+.t-str  { color: #a5d6ff; }   /* strings     */
+.t-num  { color: #79c0ff; }   /* numbers     */
+.t-cmt  { color: #8b949e; font-style: italic; } /* comments */
+.t-tbl  { color: #3fb950; }   /* known tables */
+.t-col  { color: #39c5cf; }   /* known columns */
+.t-op   { color: #e3b341; }   /* operators   */
+.t-pun  { color: #c9d1d9; }   /* punctuation */
+
+/* Status bar at bottom of editor */
+#editorStatus {
+  flex-shrink: 0; padding: .22rem .9rem; border-top: 1px solid var(--border);
+  background: var(--surface); display: flex; align-items: center; gap: .9rem;
+  font-size: .72rem; color: var(--text-dim); font-variant-numeric: tabular-nums;
+}
+#editorStatus span { white-space: nowrap; }
+#cursorPos { color: var(--text-dim); }
+#wordCount { }
+#syntaxStatus { }
+
+/* ─── Notes pane (bottom strip, toggleable) ───────────────────────── */
+#notesBar {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 900;
+  background: var(--surface); border-top: 1px solid var(--border);
+  transition: height .2s;
+}
+#notesToggleRow {
+  display: flex; align-items: center; gap: .6rem; padding: .3rem .8rem;
+  border-bottom: 1px solid var(--border); cursor: pointer; user-select: none;
+}
+#notesToggleRow:hover { background: var(--surface2); }
+.nt-label { font-size: .75rem; font-weight: 600; color: var(--text-dim); }
+#notesArea {
+  width: 100%; border: none; outline: none; resize: none;
+  background: var(--surface); color: var(--text); font-size: .82rem;
+  padding: .5rem .9rem; line-height: 1.55; display: none;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+}
+
+/* ─── Toast ───────────────────────────────────────────────────────── */
+#toast {
+  position: fixed; bottom: 2.5rem; left: 50%; transform: translateX(-50%);
+  background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+  padding: .5rem 1.2rem; font-size: .85rem; font-weight: 500; z-index: 20000;
+  opacity: 0; transition: opacity .25s; pointer-events: none; white-space: nowrap;
+}
+#toast.show { opacity: 1; }
+
+/* ─── Entry Modal ─────────────────────────────────────────────────── */
+#entryModal {
+  position: fixed; inset: 0; z-index: 5000; background: rgba(13,17,23,.92);
+  display: flex; align-items: center; justify-content: center; padding: 1rem;
+}
+.modal-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  padding: 2rem; width: 100%; max-width: 460px;
+}
+.modal-card h1 { font-size: 1.2rem; font-weight: 700; margin-bottom: .25rem; }
+.modal-card .sub { color: var(--text-dim); font-size: .85rem; margin-bottom: 1.4rem; }
+.modal-card label { display: block; font-size: .75rem; font-weight: 600; color: var(--text-dim);
+                     text-transform: uppercase; letter-spacing: .05em; margin-bottom: .3rem; margin-top: .9rem; }
+.modal-card input[type="text"], .modal-card select {
+  width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px;
+  color: var(--text); padding: .55rem .75rem; font-size: .9rem; transition: border-color .2s;
+}
+.modal-card input[type="text"]:focus, .modal-card select:focus { outline: none; border-color: var(--accent); }
+
+/* ─── Scrollbars ──────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--surface3); }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════
+     ENTRY MODAL
+══════════════════════════════════════════════════ -->
+<div id="entryModal">
+  <div class="modal-card">
+    <h1>SQL Interview Notepad</h1>
+    <p class="sub">Avaloq SQL &amp; Oracle PL/SQL · Live Coding Environment</p>
+
+    <label>Full Name</label>
+    <input type="text" id="entryName" placeholder="e.g. Ravi Shankar" autocomplete="off">
+
+    <label>Candidate Number</label>
+    <input type="text" id="entryCandNum" placeholder="e.g. CND-2026-014" autocomplete="off">
+
+    <label>Select Problem</label>
+    <select id="entryProblem">
+      <option value="0">Problem 1 — Avaloq Position Reconciliation</option>
+      <option value="1">Problem 2 — Client Fee Calculation Procedure</option>
+      <option value="2">Problem 3 — End-of-Day Transaction Audit</option>
+      <option value="3">Problem 4 — Portfolio Performance Report</option>
+      <option value="4">Problem 5 — Dormant Account Detection</option>
+    </select>
+
+    <label>Time Limit</label>
+    <select id="entryTime">
+      <option value="15">15 minutes</option>
+      <option value="20" selected>20 minutes</option>
+      <option value="30">30 minutes</option>
+      <option value="45">45 minutes</option>
+      <option value="0">No timer</option>
+    </select>
+
+    <button class="btn btn-primary" style="width:100%;margin-top:1.3rem" onclick="launchNotepad()">
+      ▶ Open Notepad (Full-Screen)
+    </button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     TOP BAR
+══════════════════════════════════════════════════ -->
+<div id="topBar" class="hidden">
+  <div class="tb-left">
+    <span class="tb-logo">⬡ SQL NOTEPAD</span>
+    <div class="tb-sep"></div>
+    <span id="candidateBadge" class="badge badge-dim">— / —</span>
+    <select id="problemSelect" onchange="loadProblem(this.value)">
+      <option value="0">Problem 1 — Avaloq Position Reconciliation</option>
+      <option value="1">Problem 2 — Client Fee Calculation Procedure</option>
+      <option value="2">Problem 3 — End-of-Day Transaction Audit</option>
+      <option value="3">Problem 4 — Portfolio Performance Report</option>
+      <option value="4">Problem 5 — Dormant Account Detection</option>
+    </select>
+  </div>
+  <div class="tb-right">
+    <span id="screenStatus" class="badge badge-dim">🖥 Detecting…</span>
+    <span id="alertCount"   class="badge badge-green" onclick="toggleAlertLog()" title="Click to view alert log">✓ 0 Alerts</span>
+    <span id="timerDisplay" class="hidden">⏱ 20:00</span>
+    <button class="btn btn-ghost btn-sm" onclick="copyEditor()">📋 Copy SQL</button>
+    <button class="btn btn-ghost btn-sm" onclick="clearEditor()">🗑 Clear</button>
+    <button class="btn btn-green  btn-sm" onclick="saveSnapshot()">💾 Snapshot</button>
+    <button class="btn btn-ghost  btn-sm" id="fsBtn" onclick="toggleFullscreen()">⛶ Full-Screen</button>
+  </div>
+</div>
+
+<!-- Tab-switch warning banner -->
+<div id="tabWarningBanner">
+  <div class="twb-msg">
+    <span>⚠</span>
+    <span id="tabWarningMsg">Tab switch detected — this has been logged.</span>
+  </div>
+  <button onclick="dismissTabWarning()">✕ Dismiss</button>
+</div>
+
+<!-- Alert log panel -->
+<div id="alertLogPanel">
+  <div class="alp-header">
+    <span>Focus &amp; Screen Event Log</span>
+    <span id="alertLogCount" style="color:var(--text)">0 events</span>
+  </div>
+  <div id="alertLogList"><div class="alp-empty">✓ No events recorded yet.</div></div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     MAIN LAYOUT
+══════════════════════════════════════════════════ -->
+<div id="layout" class="hidden">
+
+  <!-- LEFT PANEL -->
+  <div id="leftPanel">
+    <div id="leftTabs">
+      <div class="ltab active" data-pane="problem" onclick="switchTab('problem')">📋 Problem</div>
+      <div class="ltab" data-pane="schema"  onclick="switchTab('schema')">🗂 Schema</div>
+    </div>
+    <div id="problemPane"></div>
+    <div id="schemaPane" class="hidden"></div>
+  </div>
+
+  <!-- DRAG DIVIDER -->
+  <div id="divider"></div>
+
+  <!-- RIGHT PANEL -->
+  <div id="rightPanel">
+    <!-- Editor toolbar -->
+    <div id="editorToolbar">
+      <div class="et-left">
+        <span class="et-label">SQL Editor</span>
+        <button class="btn btn-ghost btn-sm" onclick="insertSnippet('select')">SELECT</button>
+        <button class="btn btn-ghost btn-sm" onclick="insertSnippet('proc')">PROCEDURE</button>
+        <button class="btn btn-ghost btn-sm" onclick="insertSnippet('cursor')">CURSOR</button>
+        <button class="btn btn-ghost btn-sm" onclick="insertSnippet('bulk')">BULK COLLECT</button>
+        <button class="btn btn-ghost btn-sm" onclick="insertSnippet('merge')">MERGE</button>
+        <button class="btn btn-ghost btn-sm" onclick="insertSnippet('cte')">CTE</button>
+        <button class="btn btn-ghost btn-sm" onclick="insertSnippet('window')">WINDOW FN</button>
+      </div>
+      <div class="et-right">
+        <span id="lineCount" class="badge badge-dim">1 line</span>
+        <button class="btn btn-ghost btn-sm" onclick="toggleWrap()" id="wrapBtn">↵ Wrap OFF</button>
+        <button class="btn btn-ghost btn-sm" onclick="formatSQL()">⟳ Format</button>
+      </div>
+    </div>
+
+    <!-- Code editor -->
+    <div id="editorWrap">
+      <div id="highlightMirror" aria-hidden="true"></div>
+      <div id="lineNumbers"></div>
+      <textarea id="sqlEditor"
+        spellcheck="false" autocorrect="off" autocapitalize="off"
+        placeholder="-- Write your SQL / PL/SQL here...&#10;-- Tab inserts 2 spaces. Ctrl+Space for suggestions."
+        oninput="onEditorInput()" onkeydown="onEditorKeydown(event)"
+        onscroll="syncScroll()" onclick="onEditorClick()" onkeyup="onEditorClick()"
+      ></textarea>
+      <div id="autocomplete"></div>
+    </div>
+
+    <!-- Status bar -->
+    <div id="editorStatus">
+      <span id="cursorPos">Ln 1, Col 1</span>
+      <span>·</span>
+      <span id="wordCount">0 tokens</span>
+      <span>·</span>
+      <span id="syntaxStatus" style="color:var(--green)">✓ Oracle PL/SQL</span>
+      <span style="margin-left:auto" id="charCount">0 chars</span>
+    </div>
+  </div>
+
+</div><!-- #layout -->
+
+<!-- NOTES BAR -->
+<div id="notesBar" class="hidden">
+  <div id="notesToggleRow" onclick="toggleNotes()">
+    <span>📝</span>
+    <span class="nt-label">Scratch Notes</span>
+    <span id="notesChevron" style="font-size:.7rem;color:var(--text-dim);margin-left:auto">▲</span>
+  </div>
+  <textarea id="notesArea" rows="4" placeholder="Scratch notes — think aloud, jot down table names, plan your approach…"></textarea>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+'use strict';
+
+/* ═══════════════════════════════════════════════════════════════════
+   PROBLEM BANK
+═══════════════════════════════════════════════════════════════════ */
+const PROBLEMS = [
+  {
+    id: 0,
+    title: "Position Reconciliation",
+    difficulty: "Medium",
+    topic: "Analytical Functions · Aggregation",
+    body: `You are working on the Avaloq core banking platform. The overnight batch has populated a staging table STAGING_POSI with recalculated positions. Your task is to reconcile these against the live positions in T_POSI and produce a report showing:
+
+1. All positions that exist in the live table but are MISSING from staging (potential deletions).
+2. All positions in staging that differ from live by more than ±0.01 in AMOUNT (potential breaks).
+3. For each break, calculate the difference and express it as a percentage of the live amount.
+4. Order results by absolute difference descending so the largest breaks appear first.
+
+Write a single SQL query (no PL/SQL required). You may use a CTE or inline view.`,
+    hint: `Consider using FULL OUTER JOIN to find both missing rows and differences in one pass. NULLIF is useful when dividing to avoid divide-by-zero on a zero live amount.`,
+    schema: [0, 1]   // indices into SCHEMA_TABLES
+  },
+  {
+    id: 1,
+    title: "Client Fee Calculation Procedure",
+    difficulty: "Hard",
+    topic: "PL/SQL Procedure · Cursors · Exception Handling",
+    body: `Write an Oracle PL/SQL stored procedure called CALC_CLIENT_FEES that:
+
+1. Accepts a DATE parameter P_RUN_DATE (the fee calculation date).
+2. Uses a cursor to iterate over all ACTIVE clients in T_CLIENT.
+3. For each client, reads their total asset value from T_POSI (SUM of AMOUNT where VALUE_DATE = P_RUN_DATE).
+4. Looks up the applicable fee tier from T_FEE_TIER (the tier where ASSET_VALUE_FROM <= total_assets < ASSET_VALUE_TO).
+5. Calculates the fee as total_assets × FEE_RATE / 100.
+6. Inserts a row into T_FEE_LEDGER (CLIENT_ID, RUN_DATE, ASSET_VALUE, FEE_RATE, FEE_AMOUNT, CREATED_AT).
+7. Commits once after all clients are processed (not inside the loop).
+8. Handles the case where no fee tier is found with a named exception and logs it to T_ERROR_LOG.
+
+Use best practices: named cursor, %ROWTYPE, %TYPE, EXCEPTION block.`,
+    hint: `Declare the NO_TIER_FOUND exception with PRAGMA EXCEPTION_INIT or raise it manually with RAISE_APPLICATION_ERROR. Avoid committing inside the loop — a single end-of-procedure commit is correct here.`,
+    schema: [2, 3, 4, 5]
+  },
+  {
+    id: 2,
+    title: "End-of-Day Transaction Audit",
+    difficulty: "Medium",
+    topic: "MERGE · Autonomous Transaction · Triggers",
+    body: `The compliance team requires that every INSERT, UPDATE, or DELETE on T_TRANSACTION is captured in T_AUDIT_LOG, even if the originating transaction is rolled back.
+
+1. Write a MERGE statement that upserts today's transactions from STAGING_TXN into T_TRANSACTION (match on TXN_REF). UPDATE the STATUS and AMOUNT if matched; INSERT if new.
+
+2. Write a PL/SQL procedure WRITE_AUDIT that accepts (P_TABLE_NAME, P_ACTION, P_ROW_ID, P_OLD_VAL, P_NEW_VAL) and inserts into T_AUDIT_LOG, committing independently so the row is preserved even on rollback of the caller.
+
+3. Explain (as a comment) what PRAGMA is required and why.`,
+    hint: `PRAGMA AUTONOMOUS_TRANSACTION makes WRITE_AUDIT's COMMIT independent of the calling transaction. The MERGE handles the upsert atomically — no row-by-row UPDATE-then-INSERT loop needed.`,
+    schema: [6, 7]
+  },
+  {
+    id: 3,
+    title: "Portfolio Performance Report",
+    difficulty: "Hard",
+    topic: "Analytical Functions · LAG · RATIO_TO_REPORT",
+    body: `Generate a monthly portfolio performance report for each client showing:
+
+1. CLIENT_ID, CLIENT_NAME, MONTH (YYYY-MM format)
+2. TOTAL_VALUE — sum of all position amounts for that month-end
+3. PREV_MONTH_VALUE — the previous month's total using a window function
+4. MOM_CHANGE_PCT — month-over-month percentage change, rounded to 2 decimal places
+5. PORTFOLIO_SHARE — each client's share of total AUM for that month as a percentage (use RATIO_TO_REPORT)
+6. RUNNING_AUM — running total of AUM across months (all clients combined), ordered by month
+
+Filter to only show the last 12 months. Order by CLIENT_ID, MONTH.
+
+Write this as a single query using CTEs and window functions — no PL/SQL.`,
+    hint: `Use LAG(TOTAL_VALUE, 1) OVER (PARTITION BY CLIENT_ID ORDER BY MONTH) for previous month. RATIO_TO_REPORT(TOTAL_VALUE) OVER (PARTITION BY MONTH) gives the share within each month. Build the monthly aggregation in a first CTE, then apply window functions in a second CTE.`,
+    schema: [0, 2, 8]
+  },
+  {
+    id: 4,
+    title: "Dormant Account Detection",
+    difficulty: "Easy-Medium",
+    topic: "Subqueries · NOT EXISTS · Date Arithmetic",
+    body: `The operations team needs to flag accounts that are potentially dormant. Write a query that returns all clients who meet ALL of the following criteria:
+
+1. Have had no transactions (in T_TRANSACTION) in the last 365 days.
+2. Currently hold at least one position (in T_POSI) with a non-zero AMOUNT.
+3. Their account STATUS in T_CLIENT is 'ACTIVE'.
+4. Were created (CREATED_AT in T_CLIENT) more than 2 years ago.
+
+For each dormant client return: CLIENT_ID, CLIENT_NAME, CREATED_AT, LAST_TXN_DATE (the most recent transaction date even if outside the window, NULL if none ever), TOTAL_POSITION_VALUE.
+
+Avoid NOT IN with subqueries — use NOT EXISTS or a LEFT JOIN / IS NULL pattern instead (explain why as a comment).`,
+    hint: `NOT IN with a subquery is dangerous when the subquery can return NULLs — the entire NOT IN predicate evaluates to UNKNOWN and returns zero rows. NOT EXISTS handles NULLs correctly. Use TRUNC(SYSDATE) - 365 as the cutoff rather than wrapping the column in a function.`,
+    schema: [2, 6, 0]
+  }
+];
+
+/* ═══════════════════════════════════════════════════════════════════
+   SCHEMA TABLE DEFINITIONS
+═══════════════════════════════════════════════════════════════════ */
+const SCHEMA_TABLES = [
+  {
+    name: "T_POSI",
+    desc: "Live position master",
+    cols: [
+      { name:"POSI_ID",    type:"NUMBER(18)",      constraints:"PK",   desc:"Surrogate primary key" },
+      { name:"CLIENT_ID",  type:"NUMBER(18)",      constraints:"FK→T_CLIENT", desc:"Owning client" },
+      { name:"ISIN",       type:"VARCHAR2(12)",    constraints:"NOT NULL", desc:"Instrument ISIN" },
+      { name:"AMOUNT",     type:"NUMBER(20,6)",    constraints:"NOT NULL", desc:"Position quantity/value" },
+      { name:"CCY",        type:"CHAR(3)",         constraints:"NOT NULL", desc:"ISO currency code" },
+      { name:"VALUE_DATE", type:"DATE",            constraints:"NOT NULL", desc:"Valuation date" },
+      { name:"STATUS",     type:"VARCHAR2(10)",    constraints:"NOT NULL", desc:"ACTIVE / CLOSED" },
+      { name:"UPDATED_AT", type:"TIMESTAMP",       constraints:"NOT NULL", desc:"Last update timestamp" },
+    ]
+  },
+  {
+    name: "STAGING_POSI",
+    desc: "Overnight staging positions",
+    cols: [
+      { name:"POSI_ID",    type:"NUMBER(18)",      constraints:"PK",   desc:"Matches T_POSI.POSI_ID" },
+      { name:"CLIENT_ID",  type:"NUMBER(18)",      constraints:"NOT NULL", desc:"Owning client" },
+      { name:"AMOUNT",     type:"NUMBER(20,6)",    constraints:"NOT NULL", desc:"Recalculated amount" },
+      { name:"VALUE_DATE", type:"DATE",            constraints:"NOT NULL", desc:"Valuation date" },
+      { name:"LOADED_AT",  type:"TIMESTAMP",       constraints:"NOT NULL", desc:"Staging load time" },
+    ]
+  },
+  {
+    name: "T_CLIENT",
+    desc: "Client master",
+    cols: [
+      { name:"CLIENT_ID",   type:"NUMBER(18)",     constraints:"PK",   desc:"Surrogate primary key" },
+      { name:"CLIENT_NAME", type:"VARCHAR2(200)",  constraints:"NOT NULL", desc:"Full legal name" },
+      { name:"STATUS",      type:"VARCHAR2(10)",   constraints:"NOT NULL", desc:"ACTIVE / INACTIVE / SUSPENDED" },
+      { name:"SEGMENT",     type:"VARCHAR2(20)",   constraints:"",     desc:"RETAIL / HNW / INST" },
+      { name:"RM_ID",       type:"NUMBER(18)",     constraints:"FK→T_RM", desc:"Relationship manager" },
+      { name:"CREATED_AT",  type:"DATE",           constraints:"NOT NULL", desc:"Account opening date" },
+    ]
+  },
+  {
+    name: "T_FEE_TIER",
+    desc: "Fee tier rate table",
+    cols: [
+      { name:"TIER_ID",           type:"NUMBER(5)",    constraints:"PK",   desc:"Tier identifier" },
+      { name:"TIER_NAME",         type:"VARCHAR2(50)", constraints:"NOT NULL", desc:"e.g. Standard, Premium" },
+      { name:"ASSET_VALUE_FROM",  type:"NUMBER(20,2)", constraints:"NOT NULL", desc:"Lower bound (inclusive)" },
+      { name:"ASSET_VALUE_TO",    type:"NUMBER(20,2)", constraints:"NOT NULL", desc:"Upper bound (exclusive)" },
+      { name:"FEE_RATE",          type:"NUMBER(6,4)",  constraints:"NOT NULL", desc:"Annual fee rate %" },
+    ]
+  },
+  {
+    name: "T_FEE_LEDGER",
+    desc: "Calculated fee records",
+    cols: [
+      { name:"FEE_ID",      type:"NUMBER(18)",     constraints:"PK",   desc:"Surrogate key" },
+      { name:"CLIENT_ID",   type:"NUMBER(18)",     constraints:"FK→T_CLIENT", desc:"Client reference" },
+      { name:"RUN_DATE",    type:"DATE",           constraints:"NOT NULL", desc:"Fee calculation date" },
+      { name:"ASSET_VALUE", type:"NUMBER(20,6)",   constraints:"NOT NULL", desc:"AUM at calculation time" },
+      { name:"FEE_RATE",    type:"NUMBER(6,4)",    constraints:"NOT NULL", desc:"Applied rate" },
+      { name:"FEE_AMOUNT",  type:"NUMBER(20,6)",   constraints:"NOT NULL", desc:"Calculated fee" },
+      { name:"CREATED_AT",  type:"TIMESTAMP",      constraints:"NOT NULL", desc:"Row creation time" },
+    ]
+  },
+  {
+    name: "T_ERROR_LOG",
+    desc: "Application error log",
+    cols: [
+      { name:"LOG_ID",      type:"NUMBER(18)",     constraints:"PK",   desc:"Surrogate key" },
+      { name:"PROC_NAME",   type:"VARCHAR2(100)",  constraints:"NOT NULL", desc:"Calling procedure name" },
+      { name:"ERROR_CODE",  type:"NUMBER",         constraints:"NOT NULL", desc:"Oracle SQLCODE" },
+      { name:"ERROR_MSG",   type:"VARCHAR2(4000)", constraints:"NOT NULL", desc:"SQLERRM text" },
+      { name:"CONTEXT",     type:"VARCHAR2(4000)", constraints:"",     desc:"Additional context JSON" },
+      { name:"LOGGED_AT",   type:"TIMESTAMP",      constraints:"NOT NULL", desc:"Error timestamp" },
+    ]
+  },
+  {
+    name: "T_TRANSACTION",
+    desc: "Financial transaction ledger",
+    cols: [
+      { name:"TXN_ID",      type:"NUMBER(18)",     constraints:"PK",   desc:"Surrogate key" },
+      { name:"TXN_REF",     type:"VARCHAR2(40)",   constraints:"UNIQUE NOT NULL", desc:"Business transaction reference" },
+      { name:"CLIENT_ID",   type:"NUMBER(18)",     constraints:"FK→T_CLIENT", desc:"Client reference" },
+      { name:"TXN_DATE",    type:"DATE",           constraints:"NOT NULL", desc:"Value date of transaction" },
+      { name:"TXN_TYPE",    type:"VARCHAR2(20)",   constraints:"NOT NULL", desc:"BUY / SELL / FEE / TRANSFER" },
+      { name:"AMOUNT",      type:"NUMBER(20,6)",   constraints:"NOT NULL", desc:"Transaction amount" },
+      { name:"CCY",         type:"CHAR(3)",        constraints:"NOT NULL", desc:"ISO currency code" },
+      { name:"STATUS",      type:"VARCHAR2(10)",   constraints:"NOT NULL", desc:"PENDING / SETTLED / CANCELLED" },
+      { name:"CREATED_AT",  type:"TIMESTAMP",      constraints:"NOT NULL", desc:"Row insertion time" },
+    ]
+  },
+  {
+    name: "T_AUDIT_LOG",
+    desc: "Row-level change audit trail",
+    cols: [
+      { name:"AUDIT_ID",    type:"NUMBER(18)",     constraints:"PK",   desc:"Surrogate key" },
+      { name:"TABLE_NAME",  type:"VARCHAR2(60)",   constraints:"NOT NULL", desc:"Audited table name" },
+      { name:"ACTION",      type:"VARCHAR2(10)",   constraints:"NOT NULL", desc:"INSERT / UPDATE / DELETE" },
+      { name:"ROW_ID",      type:"VARCHAR2(100)",  constraints:"NOT NULL", desc:"PK of audited row" },
+      { name:"OLD_VAL",     type:"CLOB",           constraints:"",     desc:"Pre-change JSON snapshot" },
+      { name:"NEW_VAL",     type:"CLOB",           constraints:"",     desc:"Post-change JSON snapshot" },
+      { name:"CHANGED_BY",  type:"VARCHAR2(100)",  constraints:"NOT NULL", desc:"DB username" },
+      { name:"CHANGED_AT",  type:"TIMESTAMP",      constraints:"NOT NULL", desc:"Change timestamp" },
+    ]
+  },
+  {
+    name: "T_PORTFOLIO_HISTORY",
+    desc: "Month-end portfolio valuations",
+    cols: [
+      { name:"HIST_ID",         type:"NUMBER(18)",   constraints:"PK",   desc:"Surrogate key" },
+      { name:"CLIENT_ID",       type:"NUMBER(18)",   constraints:"FK→T_CLIENT", desc:"Client reference" },
+      { name:"MONTH_END_DATE",  type:"DATE",         constraints:"NOT NULL", desc:"Last calendar day of month" },
+      { name:"TOTAL_VALUE",     type:"NUMBER(22,6)", constraints:"NOT NULL", desc:"Total portfolio value" },
+      { name:"CCY",             type:"CHAR(3)",      constraints:"NOT NULL", desc:"Reporting currency" },
+      { name:"CREATED_AT",      type:"TIMESTAMP",    constraints:"NOT NULL", desc:"Row insertion time" },
+    ]
+  },
+];
+
+/* ═══════════════════════════════════════════════════════════════════
+   SNIPPET LIBRARY
+═══════════════════════════════════════════════════════════════════ */
+const SNIPPETS = {
+  select: `SELECT col1
+       , col2
+       , col3
+FROM   schema.table_name t
+WHERE  t.status = 'ACTIVE'
+ORDER  BY col1;`,
+
+  proc: `CREATE OR REPLACE PROCEDURE proc_name (
+  p_param1  IN  NUMBER,
+  p_param2  IN  VARCHAR2,
+  p_result  OUT NUMBER
+) IS
+  -- local variables
+  v_count  NUMBER := 0;
+BEGIN
+  -- logic here
+
+  p_result := v_count;
+EXCEPTION
+  WHEN NO_DATA_FOUND THEN
+    p_result := 0;
+  WHEN OTHERS THEN
+    RAISE_APPLICATION_ERROR(-20001, 'proc_name: ' || SQLERRM);
+END proc_name;
+/`,
+
+  cursor: `DECLARE
+  CURSOR c_data IS
+    SELECT col1, col2
+    FROM   schema.table_name
+    WHERE  status = 'ACTIVE';
+
+  r  c_data%ROWTYPE;
+BEGIN
+  OPEN c_data;
+  LOOP
+    FETCH c_data INTO r;
+    EXIT WHEN c_data%NOTFOUND;
+
+    -- process r.col1, r.col2
+
+  END LOOP;
+  CLOSE c_data;
+  COMMIT;
+END;
+/`,
+
+  bulk: `DECLARE
+  TYPE t_id_tab    IS TABLE OF schema.table_name.id_col%TYPE;
+  TYPE t_val_tab   IS TABLE OF schema.table_name.val_col%TYPE;
+
+  l_ids   t_id_tab;
+  l_vals  t_val_tab;
+
+  CURSOR c IS
+    SELECT id_col, val_col FROM schema.table_name WHERE status = 'PENDING';
+BEGIN
+  OPEN c;
+  LOOP
+    FETCH c BULK COLLECT INTO l_ids, l_vals LIMIT 1000;
+    EXIT WHEN l_ids.COUNT = 0;
+
+    FORALL i IN 1 .. l_ids.COUNT
+      UPDATE schema.target_table
+      SET    val_col = l_vals(i)
+      WHERE  id_col  = l_ids(i);
+
+    COMMIT;
+  END LOOP;
+  CLOSE c;
+END;
+/`,
+
+  merge: `MERGE INTO schema.target_table  tgt
+USING schema.source_table  src
+   ON (tgt.key_col = src.key_col)
+WHEN MATCHED THEN
+  UPDATE SET
+    tgt.col1       = src.col1
+  , tgt.col2       = src.col2
+  , tgt.updated_at = SYSTIMESTAMP
+WHEN NOT MATCHED THEN
+  INSERT (key_col, col1, col2, created_at)
+  VALUES (src.key_col, src.col1, src.col2, SYSTIMESTAMP);`,
+
+  cte: `WITH cte_first AS (
+  SELECT col1
+       , col2
+       , SUM(amount) AS total_amount
+  FROM   schema.table_name
+  WHERE  status = 'ACTIVE'
+  GROUP  BY col1, col2
+),
+cte_second AS (
+  SELECT f.col1
+       , f.total_amount
+       , ROW_NUMBER() OVER (PARTITION BY f.col1 ORDER BY f.total_amount DESC) AS rn
+  FROM   cte_first f
+)
+SELECT *
+FROM   cte_second
+WHERE  rn = 1
+ORDER  BY col1;`,
+
+  window: `SELECT client_id
+     , value_date
+     , amount
+     -- Running total per client
+     , SUM(amount)   OVER (PARTITION BY client_id
+                           ORDER BY value_date
+                           ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_total
+     -- Previous row value
+     , LAG(amount, 1, 0) OVER (PARTITION BY client_id ORDER BY value_date)   AS prev_amount
+     -- Rank within partition
+     , RANK()        OVER (PARTITION BY client_id ORDER BY amount DESC)       AS amount_rank
+     -- Share of partition total
+     , ROUND(RATIO_TO_REPORT(amount) OVER (PARTITION BY client_id) * 100, 2) AS pct_of_total
+FROM   schema.t_posi
+ORDER  BY client_id, value_date;`,
+};
+
+/* ═══════════════════════════════════════════════════════════════════
+   AUTOCOMPLETE WORD LISTS
+═══════════════════════════════════════════════════════════════════ */
+const AC_KEYWORDS = [
+  'SELECT','FROM','WHERE','AND','OR','NOT','IN','EXISTS','BETWEEN','LIKE',
+  'ORDER BY','GROUP BY','HAVING','DISTINCT','ALL','UNION','UNION ALL','INTERSECT','MINUS',
+  'JOIN','INNER JOIN','LEFT JOIN','LEFT OUTER JOIN','RIGHT JOIN','FULL OUTER JOIN','CROSS JOIN',
+  'ON','USING','WITH','AS','CASE','WHEN','THEN','ELSE','END',
+  'INSERT INTO','VALUES','UPDATE','SET','DELETE FROM','MERGE INTO','USING',
+  'WHEN MATCHED THEN','WHEN NOT MATCHED THEN',
+  'CREATE','CREATE OR REPLACE','PROCEDURE','FUNCTION','PACKAGE','TRIGGER','VIEW','INDEX',
+  'DECLARE','BEGIN','END','EXCEPTION','WHEN','THEN','RAISE','RETURN',
+  'IS','AS','OF','TYPE','TABLE','RECORD','REF CURSOR','SYS_REFCURSOR',
+  'CURSOR','OPEN','FETCH','CLOSE','LOOP','EXIT WHEN','FOR','WHILE',
+  'IF','ELSIF','ELSE','END IF',
+  'COMMIT','ROLLBACK','SAVEPOINT','PRAGMA','PRAGMA AUTONOMOUS_TRANSACTION',
+  'NULL','NOT NULL','DEFAULT','CONSTRAINT','PRIMARY KEY','FOREIGN KEY','REFERENCES',
+  'BULK COLLECT INTO','FORALL','LIMIT','SAVE EXCEPTIONS',
+  '%ROWTYPE','%TYPE','%FOUND','%NOTFOUND','%ROWCOUNT','%ISOPEN',
+];
+
+const AC_FUNCTIONS = [
+  'SUM','COUNT','AVG','MIN','MAX','NVL','NVL2','COALESCE','DECODE','NULLIF',
+  'TO_DATE','TO_CHAR','TO_NUMBER','TRUNC','ROUND','CEIL','FLOOR','MOD','ABS','SIGN',
+  'SYSDATE','SYSTIMESTAMP','CURRENT_DATE','CURRENT_TIMESTAMP',
+  'ADD_MONTHS','MONTHS_BETWEEN','LAST_DAY','NEXT_DAY','EXTRACT',
+  'SUBSTR','INSTR','LENGTH','UPPER','LOWER','TRIM','LTRIM','RTRIM','REPLACE','REGEXP_LIKE',
+  'ROW_NUMBER','RANK','DENSE_RANK','LAG','LEAD','FIRST_VALUE','LAST_VALUE',
+  'RATIO_TO_REPORT','NTILE','PERCENT_RANK','CUME_DIST',
+  'OVER','PARTITION BY','ROWS BETWEEN','RANGE BETWEEN',
+  'UNBOUNDED PRECEDING','CURRENT ROW','UNBOUNDED FOLLOWING',
+  'LISTAGG','WM_CONCAT','XMLAGG',
+  'DBMS_OUTPUT.PUT_LINE','RAISE_APPLICATION_ERROR','SQLCODE','SQLERRM',
+];
+
+// All table and column names from SCHEMA_TABLES — built dynamically
+const AC_TABLES = SCHEMA_TABLES.map(t => t.name);
+const AC_COLS   = [...new Set(SCHEMA_TABLES.flatMap(t => t.cols.map(c => c.name)))];
+
+/* ═══════════════════════════════════════════════════════════════════
+   APP STATE
+═══════════════════════════════════════════════════════════════════ */
+let appState = {
+  candidate: { name: '', num: '', id: '' },
+  currentProblem: 0,
+  timer: { total: 20*60, elapsed: 0, interval: null, active: false },
+  wrapEnabled: false,
+  notesOpen: false,
+  snapshots: [],
+  // Monitoring
+  monitorActive: false,   // false during startup grace window
+  alerts: [],             // { ts, type, msg, sev }
+  alertLogOpen: false,
+};
+
+let acState = { items: [], active: -1, word: '' };
+
+/* ═══════════════════════════════════════════════════════════════════
+   LAUNCH
+═══════════════════════════════════════════════════════════════════ */
+function launchNotepad() {
+  const name   = document.getElementById('entryName').value.trim();
+  const num    = document.getElementById('entryCandNum').value.trim();
+  const probId = parseInt(document.getElementById('entryProblem').value, 10);
+  const mins   = parseInt(document.getElementById('entryTime').value, 10);
+
+  if (!name) { toast('Enter your full name.', 'warn'); return; }
+  if (!num)  { toast('Enter your candidate number.', 'warn'); return; }
+
+  const initials = name.trim().split(/\s+/).map(w => w[0]?.toUpperCase()||'').join('');
+  appState.candidate = { name, num, id: `${initials} / ${num}` };
+  appState.currentProblem = probId;
+
+  // Hide modal, show UI
+  document.getElementById('entryModal').classList.add('hidden');
+  document.getElementById('topBar').classList.remove('hidden');
+  document.getElementById('layout').classList.remove('hidden');
+  document.getElementById('notesBar').classList.remove('hidden');
+
+  // Status bar
+  document.getElementById('candidateBadge').textContent = appState.candidate.id;
+  document.getElementById('problemSelect').value = probId;
+
+  // Load problem
+  loadProblem(probId);
+
+  // Timer
+  if (mins > 0) {
+    appState.timer.total   = mins * 60;
+    appState.timer.elapsed = 0;
+    appState.timer.active  = true;
+    document.getElementById('timerDisplay').classList.remove('hidden');
+    updateTimerDisplay();
+    appState.timer.interval = setInterval(tickTimer, 1000);
+  }
+
+  // Adjust layout bottom padding for notes bar
+  const layout = document.getElementById('layout');
+  layout.style.bottom = '33px';
+
+  // Fullscreen
+  enterFullscreen();
+
+  // Install focus/screen monitors after a 600 ms grace window so the
+  // browser's own fullscreen-transition events don't fire false alerts.
+  appState.monitorActive = false;
+  setTimeout(() => {
+    appState.monitorActive = true;
+    installMonitors();
+  }, 600);
+
+  // Focus editor
+  setTimeout(() => document.getElementById('sqlEditor').focus(), 300);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   PROBLEM LOADING
+═══════════════════════════════════════════════════════════════════ */
+function loadProblem(idx) {
+  idx = parseInt(idx, 10);
+  appState.currentProblem = idx;
+  const p = PROBLEMS[idx];
+
+  // Problem pane
+  const diffColor = p.difficulty.startsWith('Hard') ? 'var(--red)' :
+                    p.difficulty.startsWith('Med')  ? 'var(--orange)' : 'var(--green)';
+  document.getElementById('problemPane').innerHTML = `
+    <div class="prob-meta">
+      <span class="badge" style="background:rgba(88,166,255,.12);color:var(--accent);border:1px solid rgba(88,166,255,.25)">
+        Problem ${idx+1}
+      </span>
+      <span class="badge" style="background:transparent;color:${diffColor};border:1px solid ${diffColor}">
+        ${escH(p.difficulty)}
+      </span>
+      <span class="badge badge-dim">${escH(p.topic)}</span>
+    </div>
+    <div class="prob-title">${escH(p.title)}</div>
+    <div class="prob-body">${escH(p.body)}</div>
+    <div class="prob-hint"><strong>💡 Hint:</strong> ${escH(p.hint)}</div>
+  `;
+
+  // Schema pane — only tables relevant to this problem
+  const relevantTables = p.schema.map(i => SCHEMA_TABLES[i]);
+  document.getElementById('schemaPane').innerHTML = relevantTables.map((t, ti) =>
+    buildSchemaTable(t, ti)
+  ).join('');
+
+  // Set starter comment in editor if empty
+  const ed = document.getElementById('sqlEditor');
+  if (!ed.value.trim()) {
+    ed.value = `-- Problem ${idx+1}: ${p.title}\n-- Candidate: ${appState.candidate.id}\n-- Date: ${new Date().toLocaleDateString()}\n\n`;
+    onEditorInput();
+  }
+}
+
+function buildSchemaTable(t, idx) {
+  const colRows = t.cols.map(c => {
+    const pk = c.constraints.includes('PK')  ? '<span class="col-pk">PK</span>' : '';
+    const fk = c.constraints.includes('FK')  ? '<span class="col-fk">FK</span>' : '';
+    const nn = c.constraints.includes('NOT NULL') && !c.constraints.includes('PK')
+               ? '<span class="col-nn">NN</span>' : '';
+    return `<tr>
+      <td class="col-name">${escH(c.name)}</td>
+      <td class="col-type">${escH(c.type)}</td>
+      <td>${pk}${fk}${nn}</td>
+      <td class="col-desc">${escH(c.desc)}</td>
+    </tr>`;
+  }).join('');
+
+  return `
+    <div class="schema-table">
+      <div class="schema-table-header" onclick="toggleSchema(${idx})">
+        <div>
+          <div class="schema-table-name">${escH(t.name)}</div>
+          <div class="schema-table-desc">${escH(t.desc)}</div>
+        </div>
+        <span class="schema-chevron" id="chev-${idx}">▶</span>
+      </div>
+      <div class="schema-cols" id="scols-${idx}">
+        <table>
+          <thead><tr><th>Column</th><th>Type</th><th>Keys</th><th>Description</th></tr></thead>
+          <tbody>${colRows}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function toggleSchema(idx) {
+  const cols = document.getElementById(`scols-${idx}`);
+  const chev = document.getElementById(`chev-${idx}`);
+  if (!cols) return;
+  const open = cols.classList.toggle('open');
+  chev.classList.toggle('open', open);
+}
+
+function switchTab(pane) {
+  document.getElementById('problemPane').classList.toggle('hidden', pane !== 'problem');
+  document.getElementById('schemaPane').classList.toggle('hidden',  pane !== 'schema');
+  document.querySelectorAll('.ltab').forEach(t => t.classList.toggle('active', t.dataset.pane === pane));
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   TIMER
+═══════════════════════════════════════════════════════════════════ */
+function tickTimer() {
+  appState.timer.elapsed++;
+  updateTimerDisplay();
+  if (appState.timer.elapsed >= appState.timer.total) {
+    clearInterval(appState.timer.interval);
+    appState.timer.active = false;
+    document.getElementById('timerDisplay').textContent = '⏱ 00:00';
+    toast('⏰ Time is up!', 'warn');
+  }
+}
+
+function updateTimerDisplay() {
+  const rem = Math.max(0, appState.timer.total - appState.timer.elapsed);
+  const m = String(Math.floor(rem/60)).padStart(2,'0');
+  const s = String(rem%60).padStart(2,'0');
+  const el = document.getElementById('timerDisplay');
+  el.textContent = `⏱ ${m}:${s}`;
+  el.className = '';
+  if (rem <= 60)  el.classList.add('danger');
+  else if (rem <= 300) el.classList.add('warn');
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   EDITOR — CORE INPUT HANDLING
+═══════════════════════════════════════════════════════════════════ */
+function onEditorInput() {
+  updateLineNumbers();
+  updateStatusBar();
+  highlightSyntax();
+  triggerAutocomplete();
+}
+
+function onEditorKeydown(e) {
+  // If autocomplete visible, intercept navigation
+  if (document.getElementById('autocomplete').style.display === 'block') {
+    if (e.key === 'ArrowDown') { e.preventDefault(); moveAC(1); return; }
+    if (e.key === 'ArrowUp')   { e.preventDefault(); moveAC(-1); return; }
+    if (e.key === 'Enter' || e.key === 'Tab') {
+      if (acState.active >= 0) { e.preventDefault(); applyAC(); return; }
+    }
+    if (e.key === 'Escape') { hideAC(); return; }
+  }
+
+  // Tab → 2 spaces
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    insertAtCursor('  ');
+    return;
+  }
+
+  // Enter — auto-indent to match current line's leading whitespace
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const ed   = document.getElementById('sqlEditor');
+    const pos  = ed.selectionStart;
+    const text = ed.value;
+    const lineStart = text.lastIndexOf('\n', pos - 1) + 1;
+    const currentLine = text.slice(lineStart, pos);
+    const indent = currentLine.match(/^(\s*)/)[1];
+    // Extra indent after BEGIN, LOOP, THEN, ELSE, DECLARE
+    const extraIndent = /\b(BEGIN|LOOP|THEN|ELSE|DECLARE)\s*$/i.test(currentLine.trim()) ? '  ' : '';
+    insertAtCursor('\n' + indent + extraIndent);
+    return;
+  }
+
+  // Auto-close pairs
+  const pairs = { '(': ')', "'": "'", '"': '"' };
+  if (pairs[e.key]) {
+    const ed  = document.getElementById('sqlEditor');
+    const sel = ed.selectionStart !== ed.selectionEnd;
+    if (!sel) {
+      e.preventDefault();
+      insertAtCursor(e.key + pairs[e.key]);
+      const p = document.getElementById('sqlEditor').selectionStart;
+      document.getElementById('sqlEditor').selectionStart =
+      document.getElementById('sqlEditor').selectionEnd = p - 1;
+      return;
+    }
+  }
+}
+
+function onEditorClick() {
+  updateStatusBar();
+  hideAC();
+}
+
+function insertAtCursor(text) {
+  const ed  = document.getElementById('sqlEditor');
+  const s   = ed.selectionStart;
+  const e   = ed.selectionEnd;
+  ed.value  = ed.value.slice(0, s) + text + ed.value.slice(e);
+  ed.selectionStart = ed.selectionEnd = s + text.length;
+  onEditorInput();
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   LINE NUMBERS
+═══════════════════════════════════════════════════════════════════ */
+function updateLineNumbers() {
+  const ed    = document.getElementById('sqlEditor');
+  const lines = ed.value.split('\n').length;
+  const ln    = document.getElementById('lineNumbers');
+  ln.innerHTML = Array.from({length: lines}, (_,i) =>
+    `<span>${i+1}</span>`
+  ).join('');
+  document.getElementById('lineCount').textContent =
+    lines === 1 ? '1 line' : `${lines} lines`;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   STATUS BAR
+═══════════════════════════════════════════════════════════════════ */
+function updateStatusBar() {
+  const ed   = document.getElementById('sqlEditor');
+  const text = ed.value;
+  const pos  = ed.selectionStart;
+
+  // Cursor position
+  const before = text.slice(0, pos);
+  const ln  = (before.match(/\n/g) || []).length + 1;
+  const col = pos - before.lastIndexOf('\n');
+  document.getElementById('cursorPos').textContent = `Ln ${ln}, Col ${col}`;
+
+  // Token / word count (non-whitespace runs)
+  const tokens = text.trim().split(/\s+/).filter(Boolean).length;
+  document.getElementById('wordCount').textContent = `${tokens} token${tokens !== 1 ? 's' : ''}`;
+
+  // Char count
+  document.getElementById('charCount').textContent = `${text.length} char${text.length !== 1 ? 's' : ''}`;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   SCROLL SYNC (line numbers + mirror)
+═══════════════════════════════════════════════════════════════════ */
+function syncScroll() {
+  const ed  = document.getElementById('sqlEditor');
+  const mir = document.getElementById('highlightMirror');
+  const ln  = document.getElementById('lineNumbers');
+  mir.scrollTop  = ed.scrollTop;
+  mir.scrollLeft = ed.scrollLeft;
+  ln.scrollTop   = ed.scrollTop;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   SYNTAX HIGHLIGHTING  (lightweight regex tokeniser)
+═══════════════════════════════════════════════════════════════════ */
+const SYN_KEYWORDS = new RegExp(
+  '\\b(' + [
+    'SELECT','FROM','WHERE','AND','OR','NOT','IN','EXISTS','BETWEEN','LIKE','IS','NULL',
+    'ORDER\\s+BY','GROUP\\s+BY','HAVING','DISTINCT','ALL','UNION','INTERSECT','MINUS',
+    'JOIN','INNER','LEFT','RIGHT','FULL','OUTER','CROSS','ON','USING',
+    'WITH','AS','CASE','WHEN','THEN','ELSE','END',
+    'INSERT\\s+INTO','VALUES','UPDATE','SET','DELETE\\s+FROM','MERGE\\s+INTO',
+    'MATCHED','CREATE\\s+OR\\s+REPLACE','CREATE','PROCEDURE','FUNCTION','PACKAGE',
+    'TRIGGER','VIEW','INDEX','DECLARE','BEGIN','END','EXCEPTION','RAISE','RETURN',
+    'CURSOR','OPEN','FETCH','CLOSE','LOOP','EXIT','FOR','WHILE','IF','ELSIF',
+    'COMMIT','ROLLBACK','SAVEPOINT','PRAGMA','TYPE','TABLE','RECORD',
+    'BULK\\s+COLLECT\\s+INTO','FORALL','LIMIT','INTO','OUT','IN\\s+OUT',
+  ].join('|') + ')\\b',
+  'gi'
+);
+const SYN_FUNCTIONS = new RegExp(
+  '\\b(' + [
+    'SUM','COUNT','AVG','MIN','MAX','NVL','NVL2','COALESCE','DECODE','NULLIF',
+    'TO_DATE','TO_CHAR','TO_NUMBER','TRUNC','ROUND','CEIL','FLOOR','MOD','ABS',
+    'SYSDATE','SYSTIMESTAMP','ADD_MONTHS','MONTHS_BETWEEN','LAST_DAY','EXTRACT',
+    'SUBSTR','INSTR','LENGTH','UPPER','LOWER','TRIM','REPLACE',
+    'ROW_NUMBER','RANK','DENSE_RANK','LAG','LEAD','FIRST_VALUE','LAST_VALUE',
+    'RATIO_TO_REPORT','NTILE','LISTAGG','OVER','PARTITION\\s+BY',
+    'RAISE_APPLICATION_ERROR','SQLCODE','SQLERRM','DBMS_OUTPUT',
+  ].join('|') + ')\\b',
+  'gi'
+);
+const SYN_TABLES = new RegExp('\\b(' + AC_TABLES.join('|') + ')\\b', 'gi');
+const SYN_COLS   = new RegExp('\\b(' + AC_COLS.join('|')   + ')\\b', 'gi');
+
+function highlightSyntax() {
+  const ed   = document.getElementById('sqlEditor');
+  const mir  = document.getElementById('highlightMirror');
+  let   text = ed.value;
+
+  // Tokenise: single-line comments, strings, keywords, functions, tables, columns, numbers, operators
+  // We build an array of segments with type tags.
+  const segments = [];
+  let i = 0;
+
+  while (i < text.length) {
+    // Single-line comment
+    if (text[i] === '-' && text[i+1] === '-') {
+      const end = text.indexOf('\n', i);
+      const chunk = end === -1 ? text.slice(i) : text.slice(i, end);
+      segments.push({ type: 'cmt', val: chunk });
+      i += chunk.length;
+      continue;
+    }
+    // Block comment
+    if (text[i] === '/' && text[i+1] === '*') {
+      const end = text.indexOf('*/', i + 2);
+      const chunk = end === -1 ? text.slice(i) : text.slice(i, end + 2);
+      segments.push({ type: 'cmt', val: chunk });
+      i += chunk.length;
+      continue;
+    }
+    // String literal
+    if (text[i] === "'") {
+      let j = i + 1;
+      while (j < text.length) {
+        if (text[j] === "'" && text[j+1] === "'") { j += 2; continue; }
+        if (text[j] === "'") { j++; break; }
+        j++;
+      }
+      segments.push({ type: 'str', val: text.slice(i, j) });
+      i = j;
+      continue;
+    }
+    // Grab a "word run" and classify it
+    const wordMatch = text.slice(i).match(/^[A-Za-z_][A-Za-z0-9_%]*/);
+    if (wordMatch) {
+      const w = wordMatch[0];
+      let type = 'plain';
+      if (SYN_KEYWORDS.test(w))  type = 'kw';
+      else if (SYN_FUNCTIONS.test(w)) type = 'fn';
+      else if (AC_TABLES.some(t => t.toUpperCase() === w.toUpperCase())) type = 'tbl';
+      else if (AC_COLS.some(c => c.toUpperCase() === w.toUpperCase()))   type = 'col';
+      SYN_KEYWORDS.lastIndex = 0; SYN_FUNCTIONS.lastIndex = 0;
+      segments.push({ type, val: w });
+      i += w.length;
+      continue;
+    }
+    // Number
+    const numMatch = text.slice(i).match(/^[0-9]+(\.[0-9]+)?/);
+    if (numMatch) {
+      segments.push({ type: 'num', val: numMatch[0] });
+      i += numMatch[0].length;
+      continue;
+    }
+    // Operator / punctuation
+    const ch = text[i];
+    const isOp  = '=<>!|'.includes(ch);
+    const isPun = '(),;.'.includes(ch);
+    segments.push({ type: isOp ? 'op' : isPun ? 'pun' : 'plain', val: ch });
+    i++;
+  }
+
+  // Build HTML — plain tokens use the mirror's base color (var(--text)), no extra span needed
+  const cls = { kw:'t-kw', fn:'t-fn', str:'t-str', num:'t-num', cmt:'t-cmt',
+                tbl:'t-tbl', col:'t-col', op:'t-op', pun:'t-pun' };
+  const html = segments.map(s =>
+    cls[s.type]
+      ? `<span class="${cls[s.type]}">${escH(s.val)}</span>`
+      : escH(s.val)
+  ).join('');
+
+  mir.innerHTML = html;
+  // Keep mirror scroll in sync with textarea
+  syncScroll();
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   AUTOCOMPLETE
+═══════════════════════════════════════════════════════════════════ */
+function triggerAutocomplete() {
+  const ed   = document.getElementById('sqlEditor');
+  const pos  = ed.selectionStart;
+  const text = ed.value.slice(0, pos);
+  // Get the current partial word
+  const wordMatch = text.match(/([A-Za-z_][A-Za-z0-9_%]*)$/);
+  const word = wordMatch ? wordMatch[1] : '';
+
+  if (word.length < 2) { hideAC(); return; }
+
+  const upper = word.toUpperCase();
+  const items = [];
+
+  AC_KEYWORDS.forEach(k => { if (k.toUpperCase().startsWith(upper)) items.push({ val: k, kind: 'kw' }); });
+  AC_FUNCTIONS.forEach(f => { if (f.toUpperCase().startsWith(upper)) items.push({ val: f, kind: 'fn' }); });
+  AC_TABLES.forEach(t   => { if (t.toUpperCase().startsWith(upper)) items.push({ val: t, kind: 'tbl' }); });
+  AC_COLS.forEach(c     => { if (c.toUpperCase().startsWith(upper)) items.push({ val: c, kind: 'col' }); });
+  Object.keys(SNIPPETS).forEach(s => {
+    if (s.toUpperCase().startsWith(upper)) items.push({ val: s, kind: 'snip' });
+  });
+
+  if (items.length === 0) { hideAC(); return; }
+
+  acState = { items: items.slice(0, 12), active: 0, word };
+
+  const ac = document.getElementById('autocomplete');
+  ac.innerHTML = acState.items.map((item, i) => {
+    const kindLabel = { kw:'KW', fn:'FN', tbl:'TBL', col:'COL', snip:'SNIP' }[item.kind];
+    const kindClass = `ac-kind ac-${item.kind}`;
+    return `<div class="ac-item ${i === 0 ? 'active' : ''}" onclick="applyACIdx(${i})">
+      <span class="${kindClass}">${kindLabel}</span>${escH(item.val)}
+    </div>`;
+  }).join('');
+
+  // Position the dropdown
+  const coords = getCaretCoords(ed);
+  ac.style.left    = coords.x + 'px';
+  ac.style.top     = (coords.y + 20) + 'px';
+  ac.style.display = 'block';
+}
+
+function moveAC(dir) {
+  const { items, active } = acState;
+  const next = Math.max(0, Math.min(items.length - 1, active + dir));
+  acState.active = next;
+  document.querySelectorAll('#autocomplete .ac-item').forEach((el, i) =>
+    el.classList.toggle('active', i === next));
+}
+
+function applyAC()       { applyACIdx(acState.active); }
+function applyACIdx(idx) {
+  const item = acState.items[idx];
+  if (!item) return;
+  const ed   = document.getElementById('sqlEditor');
+  const pos  = ed.selectionStart;
+  const text = ed.value.slice(0, pos);
+  const wordMatch = text.match(/([A-Za-z_][A-Za-z0-9_%]*)$/);
+  const word = wordMatch ? wordMatch[1] : '';
+
+  // For snippets, insert full snippet text; otherwise insert the completion
+  const insert = item.kind === 'snip' ? '\n' + SNIPPETS[item.val.toLowerCase()] + '\n' : item.val;
+  const before = text.slice(0, pos - word.length);
+  const after  = ed.value.slice(pos);
+  ed.value = before + insert + after;
+  ed.selectionStart = ed.selectionEnd = before.length + insert.length;
+  hideAC();
+  onEditorInput();
+}
+
+function hideAC() {
+  document.getElementById('autocomplete').style.display = 'none';
+  acState = { items: [], active: -1, word: '' };
+}
+
+// Approximate caret pixel position (used to position autocomplete)
+function getCaretCoords(textarea) {
+  const rect = textarea.getBoundingClientRect();
+  const wrap = document.getElementById('editorWrap').getBoundingClientRect();
+  const lineH = 13.5 * 1.65; // font-size × line-height
+  const text  = textarea.value.slice(0, textarea.selectionStart);
+  const lines = text.split('\n');
+  const row   = lines.length;
+  const col   = lines[lines.length - 1].length;
+  // Approximate: each char ~8px wide in monospace at 13.5px
+  return {
+    x: Math.min(wrap.width - 330, (col * 8.1) + 46 + 8),
+    y: (row * lineH) - textarea.scrollTop + 14,
+  };
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   SNIPPET INSERTION (toolbar buttons)
+═══════════════════════════════════════════════════════════════════ */
+function insertSnippet(key) {
+  const ed  = document.getElementById('sqlEditor');
+  const snip = SNIPPETS[key];
+  if (!snip) return;
+  const pos  = ed.selectionStart;
+  const text = ed.value;
+  // Insert at cursor with surrounding newlines
+  const before = text.slice(0, pos);
+  const after  = text.slice(pos);
+  const insert = (before.endsWith('\n') || before === '' ? '' : '\n') + snip + '\n';
+  ed.value = before + insert + after;
+  ed.selectionStart = ed.selectionEnd = before.length + insert.length;
+  ed.focus();
+  onEditorInput();
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   TOOLBAR ACTIONS
+═══════════════════════════════════════════════════════════════════ */
+function copyEditor() {
+  const text = document.getElementById('sqlEditor').value;
+  if (!text.trim()) { toast('Nothing to copy.', 'warn'); return; }
+  navigator.clipboard.writeText(text)
+    .then(() => toast('SQL copied to clipboard ✓', 'ok'))
+    .catch(() => { prompt('Copy this SQL:', text); });
+}
+
+function clearEditor() {
+  if (!confirm('Clear the editor? This cannot be undone.')) return;
+  const ed = document.getElementById('sqlEditor');
+  ed.value = '';
+  onEditorInput();
+}
+
+function saveSnapshot() {
+  const ed   = document.getElementById('sqlEditor');
+  const text = ed.value.trim();
+  if (!text) { toast('Nothing to snapshot.', 'warn'); return; }
+  const snap = {
+    ts: Date.now(),
+    label: `Snapshot ${appState.snapshots.length + 1} @ ${new Date().toLocaleTimeString()}`,
+    code: text,
+  };
+  appState.snapshots.push(snap);
+  // Store in localStorage
+  try {
+    localStorage.setItem('sqlnp_snapshots_' + appState.candidate.id, JSON.stringify(appState.snapshots));
+  } catch {}
+  toast(`💾 ${snap.label} saved`, 'ok');
+}
+
+function toggleWrap() {
+  appState.wrapEnabled = !appState.wrapEnabled;
+  const ed  = document.getElementById('sqlEditor');
+  const mir = document.getElementById('highlightMirror');
+  const ws  = appState.wrapEnabled ? 'pre-wrap' : 'pre';
+  ed.style.whiteSpace   = ws;
+  ed.style.overflowX    = appState.wrapEnabled ? 'hidden' : 'auto';
+  mir.style.whiteSpace  = ws;
+  document.getElementById('wrapBtn').textContent =
+    `↵ Wrap ${appState.wrapEnabled ? 'ON' : 'OFF'}`;
+}
+
+// Basic SQL formatter — normalises whitespace and capitalises keywords
+function formatSQL() {
+  const ed   = document.getElementById('sqlEditor');
+  let   text = ed.value;
+  if (!text.trim()) return;
+
+  // Capitalise SQL keywords
+  const kwList = [
+    'SELECT','FROM','WHERE','AND','OR','NOT','IN','IS','NULL','EXISTS','BETWEEN','LIKE',
+    'ORDER BY','GROUP BY','HAVING','DISTINCT','UNION ALL','UNION','INTERSECT','MINUS',
+    'INNER JOIN','LEFT OUTER JOIN','LEFT JOIN','RIGHT JOIN','FULL OUTER JOIN','CROSS JOIN',
+    'JOIN','ON','USING','WITH','AS','CASE','WHEN','THEN','ELSE','END',
+    'INSERT INTO','VALUES','UPDATE','SET','DELETE FROM','MERGE INTO',
+    'WHEN MATCHED THEN','WHEN NOT MATCHED THEN',
+    'CREATE OR REPLACE','CREATE','PROCEDURE','FUNCTION','BEGIN','END','DECLARE',
+    'EXCEPTION','COMMIT','ROLLBACK','PRAGMA',
+  ];
+  // Sort longest first to avoid partial matches
+  kwList.sort((a,b) => b.length - a.length);
+
+  // Only capitalise outside strings and comments (simple pass)
+  kwList.forEach(kw => {
+    const re = new RegExp('\\b' + kw.replace(/ /g, '\\s+') + '\\b', 'gi');
+    text = text.replace(re, kw);
+  });
+
+  // Align commas at start of line (if lines start with comma already, leave them)
+  ed.value = text;
+  onEditorInput();
+  toast('⟳ Keywords formatted', 'ok');
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   NOTES BAR
+═══════════════════════════════════════════════════════════════════ */
+function toggleNotes() {
+  appState.notesOpen = !appState.notesOpen;
+  const area  = document.getElementById('notesArea');
+  const chev  = document.getElementById('notesChevron');
+  const layout = document.getElementById('layout');
+  area.style.display = appState.notesOpen ? 'block' : 'none';
+  chev.textContent   = appState.notesOpen ? '▼' : '▲';
+  layout.style.bottom = appState.notesOpen ? '117px' : '33px';
+  if (appState.notesOpen) area.focus();
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   DRAG RESIZE
+═══════════════════════════════════════════════════════════════════ */
+(function initDrag() {
+  const divider = document.getElementById('divider');
+  const layout  = document.getElementById('layout');
+  let dragging  = false, startX = 0, startW = 420;
+
+  divider.addEventListener('mousedown', e => {
+    dragging = true; startX = e.clientX;
+    startW = parseInt(getComputedStyle(layout).getPropertyValue('--left-w') || '420', 10);
+    divider.classList.add('dragging');
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+  });
+  document.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    const delta = e.clientX - startX;
+    const newW  = Math.max(260, Math.min(window.innerWidth - 300, startW + delta));
+    layout.style.setProperty('--left-w', newW + 'px');
+  });
+  document.addEventListener('mouseup', () => {
+    if (!dragging) return;
+    dragging = false;
+    divider.classList.remove('dragging');
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+  });
+})();
+
+/* ═══════════════════════════════════════════════════════════════════
+   FOCUS & SCREEN MONITORING
+═══════════════════════════════════════════════════════════════════ */
+function installMonitors() {
+  // Tab switch / window minimise
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  // Window blur — focus moved to another app or split-screen
+  window.addEventListener('blur',  onWindowBlur);
+  window.addEventListener('focus', onWindowFocus);
+  // Screen count changes
+  checkScreenCount();
+  window.addEventListener('resize', checkScreenCount);
+  // Initial screen count check
+  if (window.screen && typeof window.screen.addEventListener === 'function') {
+    try { window.screen.addEventListener('change', checkScreenCount); } catch {}
+  }
+}
+
+function onVisibilityChange() {
+  if (!appState.monitorActive) return;
+  if (document.hidden) {
+    recordAlert('TAB_SWITCH', 'Tab switched or window minimised', 'high');
+    showTabWarning('⚠ Tab switch detected — this has been logged for the interviewer.');
+  }
+}
+
+function onWindowBlur() {
+  if (!appState.monitorActive) return;
+  recordAlert('WINDOW_BLUR', 'Browser window lost focus (another app or overlay)', 'med');
+  showTabWarning('⚠ Window lost focus — possible split-screen or overlay detected.');
+}
+
+function onWindowFocus() {
+  // Window returned — no new alert, just dismiss the banner quietly
+  dismissTabWarning();
+}
+
+function checkScreenCount() {
+  const sc = document.getElementById('screenStatus');
+  if (!sc) return;
+  if (window.screen && window.screen.isExtended !== undefined) {
+    if (window.screen.isExtended) {
+      sc.className  = 'badge badge-orange';
+      sc.textContent = '⚠ Multi-Screen';
+      if (appState.monitorActive) {
+        // Only log once per change — skip if the last alert was also MULTI_SCREEN
+        const last = appState.alerts[appState.alerts.length - 1];
+        if (!last || last.type !== 'MULTI_SCREEN') {
+          recordAlert('MULTI_SCREEN', 'Extended/secondary display detected', 'med');
+        }
+      }
+    } else {
+      sc.className  = 'badge badge-green';
+      sc.textContent = '🖥 Single Screen';
+    }
+  } else {
+    // API not available — show neutral state
+    sc.className  = 'badge badge-dim';
+    sc.textContent = '🖥 Screen';
+  }
+}
+
+function recordAlert(type, msg, sev) {
+  const entry = { ts: Date.now(), type, msg, sev };
+  appState.alerts.push(entry);
+  updateAlertBadge();
+  refreshAlertLog();
+}
+
+function updateAlertBadge() {
+  const el = document.getElementById('alertCount');
+  if (!el) return;
+  const n = appState.alerts.length;
+  if (n === 0) {
+    el.className  = 'badge badge-green';
+    el.textContent = '✓ 0 Alerts';
+  } else {
+    const hasHigh = appState.alerts.some(a => a.sev === 'high');
+    el.className  = hasHigh ? 'badge badge-red' : 'badge badge-orange';
+    el.textContent = `⚠ ${n} Alert${n > 1 ? 's' : ''}`;
+  }
+}
+
+/* Tab-switch warning banner ───────────────────────────────────────── */
+function showTabWarning(msg) {
+  const banner = document.getElementById('tabWarningBanner');
+  document.getElementById('tabWarningMsg').textContent = msg;
+  banner.classList.add('show');
+}
+
+function dismissTabWarning() {
+  document.getElementById('tabWarningBanner').classList.remove('show');
+}
+
+/* Alert log panel (toggled by clicking the alert count badge) ──────── */
+function toggleAlertLog() {
+  appState.alertLogOpen = !appState.alertLogOpen;
+  document.getElementById('alertLogPanel').classList.toggle('show', appState.alertLogOpen);
+  if (appState.alertLogOpen) refreshAlertLog();
+}
+
+// Close log if user clicks anywhere outside it
+document.addEventListener('click', e => {
+  if (!appState.alertLogOpen) return;
+  const panel = document.getElementById('alertLogPanel');
+  const badge = document.getElementById('alertCount');
+  if (!panel.contains(e.target) && e.target !== badge) {
+    appState.alertLogOpen = false;
+    panel.classList.remove('show');
+  }
+});
+
+function refreshAlertLog() {
+  const list  = document.getElementById('alertLogList');
+  const count = document.getElementById('alertLogCount');
+  if (!list) return;
+  const alerts = appState.alerts;
+  count.textContent = `${alerts.length} event${alerts.length !== 1 ? 's' : ''}`;
+  if (alerts.length === 0) {
+    list.innerHTML = '<div class="alp-empty">✓ No events recorded yet.</div>';
+    return;
+  }
+  // Show most recent first
+  list.innerHTML = [...alerts].reverse().map(a => {
+    const time = new Date(a.ts).toLocaleTimeString();
+    const icon = a.sev === 'high' ? '🚨' : a.sev === 'med' ? '⚠' : '·';
+    return `<div class="alp-entry sev-${a.sev}">
+      <span class="alp-time">${time}</span>
+      <span class="alp-msg">${icon} ${escH(a.msg)}</span>
+    </div>`;
+  }).join('');
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   FULLSCREEN
+═══════════════════════════════════════════════════════════════════ */
+function enterFullscreen() {
+  const el  = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+  if (req) req.call(el).catch(() => {});
+}
+function toggleFullscreen() {
+  const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+  if (isFs) {
+    const ex = document.exitFullscreen || document.webkitExitFullscreen;
+    if (ex) ex.call(document).catch(() => {});
+    document.getElementById('fsBtn').textContent = '⛶ Full-Screen';
+  } else {
+    enterFullscreen();
+    document.getElementById('fsBtn').textContent = '⊡ Exit Full-Screen';
+  }
+}
+document.addEventListener('fullscreenchange', () => {
+  const isFs = !!document.fullscreenElement;
+  document.getElementById('fsBtn').textContent = isFs ? '⊡ Exit Full-Screen' : '⛶ Full-Screen';
+});
+
+/* ═══════════════════════════════════════════════════════════════════
+   UTILITY
+═══════════════════════════════════════════════════════════════════ */
+function escH(s) {
+  if (!s) return '';
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+let _toastTimer = null;
+function toast(msg, type) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.borderColor = type === 'ok' ? 'var(--green)' : type === 'warn' ? 'var(--orange)' : 'var(--border)';
+  el.classList.add('show');
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+// Click outside autocomplete → hide it
+document.addEventListener('click', e => {
+  if (!document.getElementById('autocomplete').contains(e.target) &&
+      e.target.id !== 'sqlEditor') {
+    hideAC();
+  }
+});
+
+// Ctrl+Space → force autocomplete
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey && e.code === 'Space' && e.target.id === 'sqlEditor') {
+    e.preventDefault();
+    // Force trigger with current word
+    const ed  = document.getElementById('sqlEditor');
+    const pos = ed.selectionStart;
+    const before = ed.value.slice(0, pos);
+    const wm = before.match(/([A-Za-z_][A-Za-z0-9_%]*)$/);
+    // Temporarily drop minimum length check
+    if (!wm) return;
+    const word = wm[1]; const upper = word.toUpperCase();
+    const items = [];
+    AC_KEYWORDS.forEach(k  => { if (k.toUpperCase().includes(upper)) items.push({ val:k, kind:'kw'}); });
+    AC_FUNCTIONS.forEach(f => { if (f.toUpperCase().includes(upper)) items.push({ val:f, kind:'fn'}); });
+    AC_TABLES.forEach(t    => { if (t.toUpperCase().includes(upper)) items.push({ val:t, kind:'tbl'}); });
+    AC_COLS.forEach(c      => { if (c.toUpperCase().includes(upper)) items.push({ val:c, kind:'col'}); });
+    if (!items.length) return;
+    acState = { items: items.slice(0,12), active:0, word };
+    const ac = document.getElementById('autocomplete');
+    ac.innerHTML = acState.items.map((item,i) => {
+      const kl = {kw:'KW',fn:'FN',tbl:'TBL',col:'COL',snip:'SNIP'}[item.kind];
+      return `<div class="ac-item ${i===0?'active':''}" onclick="applyACIdx(${i})">
+        <span class="ac-kind ac-${item.kind}">${kl}</span>${escH(item.val)}
+      </div>`;
+    }).join('');
+    const coords = getCaretCoords(ed);
+    ac.style.left = coords.x+'px'; ac.style.top=(coords.y+20)+'px'; ac.style.display='block';
+  }
+});
+</script>
+</body>
+</html>
